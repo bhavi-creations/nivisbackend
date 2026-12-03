@@ -19,6 +19,18 @@ function connectDatabase(array $config): PDO
     ]);
 }
 
+function databaseFailure(PDOException $error): array
+{
+    return match ((int) ($error->errorInfo[1] ?? 0)) {
+        1044, 1045, 1142 => ['NIVIS-DB-ACCESS', 'Check the MySQL username, password and database permissions.'],
+        1049 => ['NIVIS-DB-NAME', 'The configured database does not exist. Check the database name.'],
+        1054 => ['NIVIS-DB-SCHEMA', 'An existing table uses a different schema. Check it against schema.sql before migrating.'],
+        1146 => ['NIVIS-DB-SCHEMA', 'Required tables are missing. Import schema.sql into the configured database.'],
+        2002, 2003, 2005, 2006, 2013 => ['NIVIS-DB-CONNECTION', 'Could not reach MySQL. Check the database host, socket or port.'],
+        default => ['NIVIS-DB-UNAVAILABLE', 'Check the PDO MySQL driver, database configuration and server log.'],
+    };
+}
+
 function localAdminSetupEnabled(array $config): bool
 {
     return !empty($config['local_admin_setup'])

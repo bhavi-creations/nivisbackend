@@ -4,8 +4,10 @@ function out($v,$status=200){http_response_code($status);echo json_encode($v,JSO
 try {
     $db = connectDatabase($c);
 } catch (PDOException $e) {
-    error_log('NIVIS database connection failed (SQLSTATE '.$e->getCode().')');
-    out(['error' => 'Database unavailable'], 503);
+    [$reference] = databaseFailure($e);
+    error_log($reference.' (SQLSTATE '.$e->getCode().', MySQL error '.(int) ($e->errorInfo[1] ?? 0).')');
+    header('Cache-Control: no-store');
+    out(['error' => 'Database unavailable', 'code' => $reference], 503);
 }
 $a=$_GET['action']??'products';$b=json_decode(file_get_contents('php://input'),true)??[];
 try{if($a==='products'){$rows=$db->query('SELECT * FROM products WHERE active=1')->fetchAll();out(array_map(fn($r)=>array_merge($r,productPrice((int)$r['price_paise'])),$rows));}if(in_array($a,['categories','collections']))out($db->query('SELECT * FROM '.$a)->fetchAll());if($_SERVER['REQUEST_METHOD']!=='POST')out(['error'=>'POST required'],405);

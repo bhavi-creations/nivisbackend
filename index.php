@@ -1,12 +1,18 @@
 <?php require __DIR__.'/common.php';
 try {
     $db = connectDatabase($c);
-    $showSetup = !isset($_SESSION['admin']) && localAdminSetupEnabled($c)
-        && !$db->query('SELECT EXISTS (SELECT 1 FROM admins)')->fetchColumn();
+    $showSetup = false;
+    if (!isset($_SESSION['admin'])) {
+        $hasAdmin = (bool) $db->query('SELECT EXISTS (SELECT id, email, password_hash FROM admins)')->fetchColumn();
+        $showSetup = !$hasAdmin && localAdminSetupEnabled($c);
+    }
 } catch (PDOException $e) {
-    error_log('NIVIS database is unavailable (SQLSTATE '.$e->getCode().')');
+    [$reference, $message] = databaseFailure($e);
+    error_log($reference.' (SQLSTATE '.$e->getCode().', MySQL error '.(int) ($e->errorInfo[1] ?? 0).')');
     http_response_code(503);
-    exit('NIVIS Admin cannot access its database. Check the database configuration and schema.');
+    header('Cache-Control: no-store');
+    header('Content-Type: text/plain; charset=utf-8');
+    exit("NIVIS Admin database error [$reference].\n$message\n");
 }
 $modules=['products'=>['name','sku','description','price_paise','stock','category_id','image_url','active'],'categories'=>['name','description'],'collections'=>['name','description'],'attributes'=>['name','description'],'coupons'=>['code','kind','value','min_paise','expires','active'],'orders'=>['status','awb'],'payments'=>[],'customers'=>[],'shipping'=>['order_id','carrier','awb','status'],'tax'=>['name','rate_percent'],'settings'=>['name','value'],'inventory'=>['stock'],'admins'=>[]];
 $page=$_GET['page']??'dashboard';$err='';
