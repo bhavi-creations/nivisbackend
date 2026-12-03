@@ -8,5 +8,8 @@ $config = [
     'local_admin_setup' => false,
 ];
 
-$localConfig = __DIR__.'/config.local.php';
-return is_file($localConfig) ? array_replace($config, require $localConfig) : $config;
+$override = __DIR__.'/config.production.php';
+if (!is_file($override)) {
+    $override = __DIR__.'/config.local.php';
+}
+return is_file($override) ? array_replace($config, require $override) : $config;

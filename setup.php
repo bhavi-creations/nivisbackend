@@ -9,8 +9,33 @@ if (!$cli && !localAdminSetupEnabled($c)) {
 }
 
 if ($cli && $argc !== 2) {
-    fwrite(STDERR, "Usage: php setup.php email (password via stdin)\n");
+    fwrite(STDERR, "Usage: php setup.php --check | php setup.php email (password via stdin)\n");
     exit(1);
+}
+
+if ($cli && $argv[1] === '--check') {
+    try {
+        $db = connectDatabase($c);
+        $adminExists = (bool) $db->query('SELECT id, email, password_hash FROM admins LIMIT 1')->fetch();
+        $db->query('SELECT id, price_paise, stock, active FROM products LIMIT 0');
+    } catch (PDOException $e) {
+        $code = (int) ($e->errorInfo[1] ?? 0);
+        $message = match ($code) {
+            1044, 1045, 1142 => 'Check that the MySQL user and password are correct and the user has access to this database.',
+            1049 => 'The configured database does not exist. Check the database name.',
+            1054 => 'Existing tables use a different schema. Check them against schema.sql before migrating.',
+            1146 => 'Required tables are missing. Check the target database and import schema.sql.',
+            2002, 2003 => 'Could not reach MySQL. Check the database host, socket or port.',
+            default => 'Check the PDO MySQL driver, database configuration and server log.',
+        };
+        fwrite(STDERR, "Database check failed (MySQL error $code). $message\n");
+        exit(1);
+    }
+    echo "Database connection and admin/catalog table checks passed.\n";
+    if (!$adminExists) {
+        echo "Create the first admin with php setup.php email (password via stdin).\n";
+    }
+    exit;
 }
 
 $email = '';
