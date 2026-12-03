@@ -1,0 +1,3 @@
+# Point the domain's document root at backend/public. If your host cannot,
+# this file blocks direct access to config.php, src/ and storage/.
+Require all denied

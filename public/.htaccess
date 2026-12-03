@@ -1,0 +1,27 @@
+Options -Indexes
+RewriteEngine On
+
+# Pass the Authorization header to PHP (needed for customer logins on some hosts)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Real files and folders (product images, admin pages) are served directly
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+RewriteRule ^ index.php [L]
+
+# Product images can be cached by browsers for a week
+<IfModule mod_headers.c>
+    <FilesMatch "\.(webp|png|jpe?g|gif|svg|avif)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>
+
+# Never run uploaded files as scripts
+<If "%{REQUEST_URI} =~ m#^/assets/#">
+    <FilesMatch "\.(php|phtml|phar|pl|py|cgi|sh)$">
+        Require all denied
+    </FilesMatch>
+</If>
