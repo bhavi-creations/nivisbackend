@@ -1,4 +1,0 @@
-config.php
-storage/
-public/assets/catalog/*
-!public/assets/catalog/.gitkeep
