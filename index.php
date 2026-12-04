@@ -1,23 +1,6 @@
-<?php require __DIR__.'/common.php';
-try {
-    $db = connectDatabase($c);
-    $showSetup = false;
-    if (!isset($_SESSION['admin'])) {
-        $hasAdmin = (bool) $db->query('SELECT EXISTS (SELECT id, email, password_hash FROM admins)')->fetchColumn();
-        $showSetup = !$hasAdmin && localAdminSetupEnabled($c);
-    }
-} catch (PDOException $e) {
-    [$reference, $message] = databaseFailure($e);
-    error_log($reference.' (SQLSTATE '.$e->getCode().', MySQL error '.(int) ($e->errorInfo[1] ?? 0).')');
-    http_response_code(503);
-    header('Cache-Control: no-store');
-    header('Content-Type: text/plain; charset=utf-8');
-    exit("NIVIS Admin database error [$reference].\n$message\n");
-}
-$modules=['products'=>['name','sku','description','price_paise','stock','category_id','image_url','active'],'categories'=>['name','description'],'collections'=>['name','description'],'attributes'=>['name','description'],'coupons'=>['code','kind','value','min_paise','expires','active'],'orders'=>['status','awb'],'payments'=>[],'customers'=>[],'shipping'=>['order_id','carrier','awb','status'],'tax'=>['name','rate_percent'],'settings'=>['name','value'],'inventory'=>['stock'],'admins'=>[]];
-$page=$_GET['page']??'dashboard';$err='';
-if($_SERVER['REQUEST_METHOD']==='POST'){checkcsrf();if(isset($_POST['login'])){$q=$db->prepare('SELECT * FROM admins WHERE email=?');$q->execute([trim((string)filter_input(INPUT_POST,'email'))]);$a=$q->fetch();if($a&&password_verify((string)filter_input(INPUT_POST,'password'),$a['password_hash'])){session_regenerate_id(true);$_SESSION['admin']=$a['id'];header('Location: index.php');exit;}$err='Email or password is incorrect.';}elseif(isset($_POST['logout'])){unset($_SESSION['admin']);header('Location: index.php');exit;}elseif(isset($_SESSION['admin'])&&isset($modules[$page])&&$modules[$page]){$t=$page==='inventory'?'products':$page;$fields=$modules[$page];$id=(int)($_POST['id']??0);$vals=array_map(fn($f)=>($_POST[$f]??'')===''&&$f==='category_id'?null:($_POST[$f]??''),$fields);try{if($id){$db->prepare('UPDATE '.$t.' SET '.implode(',',array_map(fn($f)=>"$f=?",$fields)).' WHERE id=?')->execute([...$vals,$id]);}elseif(!in_array($page,['orders','inventory'])){$db->prepare('INSERT INTO '.$t.' ('.implode(',',$fields).') VALUES ('.implode(',',array_fill(0,count($fields),'?')).')')->execute($vals);}header('Location: ?page='.$page);exit;}catch(Throwable $e){$err='Unable to save. Check field values.';}}}
-?><!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NIVIS Admin</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><style>body{background:#f5f7fa}aside{background:#042942;min-height:100vh}aside a{color:white;text-decoration:none;display:block;padding:9px}aside a:hover{background:#17465e}</style></head><body><?php if(!isset($_SESSION['admin'])): ?><main class="container py-5" style="max-width:440px"><form method="post" class="card p-4"><h3>NIVIS LABS Admin</h3><p><?=h($err)?></p><input type="hidden" name="csrf" value="<?=csrf()?>"><input class="form-control mb-3" name="email" type="email" autocomplete="username" required placeholder="Email"><input class="form-control mb-3" name="password" type="password" autocomplete="current-password" required placeholder="Password"><button name="login" class="btn btn-dark">Sign in</button>
-<?php if ($showSetup): ?>
-    <a href="setup.php" class="mt-3">Create your admin account</a>
-<?php endif; ?></form></main><?php else: ?><div class="container-fluid"><div class="row"><aside class="col-md-2 p-3"><h5 class="text-white">NIVIS LABS</h5><?php foreach(['dashboard',...array_keys($modules),'reports'] as $m):?><a href="?page=<?=h($m)?>"><?=h(ucfirst($m))?></a><?php endforeach;?><form method="post"><input type="hidden" name="csrf" value="<?=csrf()?>"><button class="btn btn-outline-light" name="logout">Logout</button></form></aside><main class="col-md-10 p-4"><h2><?=h(ucfirst($page))?></h2><p><?=h($err)?></p><?php if(in_array($page,['dashboard','reports'])): ?><div class="row g-3"><?php foreach(['products','orders','customers'] as $t):?><div class="col-md-4"><div class="card p-4"><?=h(ucfirst($t))?><h2><?=$db->query('SELECT COUNT(*) FROM '.$t)->fetchColumn()?></h2></div></div><?php endforeach;?></div><?php elseif(isset($modules[$page])): $t=$page==='inventory'?'products':$page;$fields=$modules[$page];$select=in_array($t,['admins','customers'])?'id,email':'*';$rows=$db->query("SELECT $select FROM $t ORDER BY id DESC LIMIT 200")->fetchAll();$edit=[];foreach($rows as $r){if($r['id']==($_GET['edit']??0))$edit=$r;}if($fields&&($edit||!in_array($page,['orders','inventory']))):?><form method="post" class="card p-3 mb-4"><input type="hidden" name="csrf" value="<?=csrf()?>"><input type="hidden" name="id" value="<?=h($edit['id']??0)?>"><div class="row g-3"><?php foreach($fields as $f):?><div class="col-md-4"><label><?=h($f)?></label><input class="form-control" name="<?=h($f)?>" value="<?=h($edit[$f]??'')?>"></div><?php endforeach;?></div><button class="btn btn-dark mt-3">Save</button></form><?php endif;?><div class="table-responsive card"><table class="table table-striped"><thead><tr><?php foreach(array_keys($rows[0]??['id'=>0]) as $f):?><th><?=h($f)?></th><?php endforeach;?><th>Action</th></tr></thead><tbody><?php foreach($rows as $r):?><tr><?php foreach($r as $v):?><td><?=h($v)?></td><?php endforeach;?><td><?php if($fields):?><a href="?page=<?=h($page)?>&edit=<?=$r['id']?>">Edit</a><?php endif;?></td></tr><?php endforeach;?></tbody></table></div><?php else:?>Page not found<?php endif;?></main></div></div><?php endif;?></body></html>
+<?php
+
+require_once __DIR__ . '/includes/admin-session.php';
+
+header('Location: ' . (empty($_SESSION['admin_id']) ? 'login.php' : 'dashboard.php'));
+exit;

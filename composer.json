@@ -1,0 +1,10 @@
+{
+    "name": "nivis/admin",
+    "require": {
+        "ezyang/htmlpurifier": "^4.19"
+    },
+    "config": {
+        "vendor-dir": "dependencies",
+        "sort-packages": true
+    }
+}

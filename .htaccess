@@ -1,3 +1,7 @@
-<FilesMatch "(?i)^(common\.php|config(?:\.[A-Za-z0-9_-]+)*\.php|schema\.sql|test\.php)$">
+DirectoryIndex index.php
+
+RedirectMatch 404 (?i)/dependencies/
+
+<FilesMatch "(?i)^(databash|schema\.sql|composer\.(json|lock))$">
     Require all denied
 </FilesMatch>
