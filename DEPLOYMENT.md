@@ -9,4 +9,6 @@ The release package is for the document root of `nivislabsbackend.bhavicreations
 
 Hosting environment variables can override private settings. The supported values are `NIVIS_APP_ENV`, `NIVIS_DB_HOST`, `NIVIS_DB_PORT`, `NIVIS_DB_NAME`, `NIVIS_DB_USER`, and `NIVIS_DB_PASSWORD`. Keep the production password out of Git and release archives.
 
+For `NIVIS-DB-CONFIG`, run `NIVIS_APP_ENV=production php setup.php --check` from the deployed folder. The check reports the exact private config path and whether the credential variables are available. In production, empty username and password variables fall back to the private config file.
+
 The app's database user needs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` permissions. Use a database account with schema permissions for imports, and give PHP write access to the upload directory.

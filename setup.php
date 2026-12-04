@@ -18,6 +18,18 @@ if (!$cli) {
     $_SESSION['admin_account_csrf'] ??= bin2hex(random_bytes(32));
 }
 
+if ($cli && $argv[1] === '--check') {
+    $configPath = nivisPrivateDatabaseFile() ?? (__DIR__ . '/config.production.php');
+    $configStatus = !is_file($configPath) ? 'missing' : (is_readable($configPath) ? 'readable' : 'unreadable');
+    echo "Private config file: $configPath ($configStatus)." . PHP_EOL;
+    foreach (['NIVIS_DB_USER', 'NIVIS_DB_PASSWORD'] as $key) {
+        $value = getenv($key);
+        $status = $value === false ? 'unset' : ($value === '' ? 'empty' : 'set');
+        echo "$key: $status." . PHP_EOL;
+    }
+    unset($value);
+}
+
 require_once __DIR__ . '/includes/db.php';
 
 if ($cli && $argv[1] === '--check') {

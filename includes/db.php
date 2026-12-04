@@ -17,10 +17,17 @@ function nivisDatabaseUnavailable(string $code, string $message): never
     exit(1);
 }
 
-function nivisDatabaseSetting(string $environmentKey, array $config, string $key, string|int $default): mixed
-{
+function nivisDatabaseSetting(
+    string $environmentKey,
+    array $config,
+    string $key,
+    string|int $default,
+    bool $fallbackOnEmpty = false
+): mixed {
     $environmentValue = getenv($environmentKey);
-    return $environmentValue === false ? ($config[$key] ?? $default) : $environmentValue;
+    return $environmentValue === false || ($fallbackOnEmpty && $environmentValue === '')
+        ? ($config[$key] ?? $default)
+        : $environmentValue;
 }
 
 $dbPrivateFile = nivisPrivateDatabaseFile();
@@ -54,14 +61,17 @@ if ($dbHasConfigFile) {
 $dbHost = nivisDatabaseSetting('NIVIS_DB_HOST', $dbConfig, 'host', $dbIsProduction ? 'localhost' : '127.0.0.1');
 $dbPort = nivisDatabaseSetting('NIVIS_DB_PORT', $dbConfig, 'port', 3306);
 $dbName = nivisDatabaseSetting('NIVIS_DB_NAME', $dbConfig, 'dbname', $dbIsProduction ? 'nivislabsbackend' : 'nivisbackend');
-$dbUser = nivisDatabaseSetting('NIVIS_DB_USER', $dbConfig, 'user', $dbIsProduction ? 'bhavicreations' : 'root');
-$dbPassword = nivisDatabaseSetting('NIVIS_DB_PASSWORD', $dbConfig, 'password', '');
+$dbUser = nivisDatabaseSetting('NIVIS_DB_USER', $dbConfig, 'user', $dbIsProduction ? 'bhavicreations' : 'root', $dbIsProduction);
+$dbPassword = nivisDatabaseSetting('NIVIS_DB_PASSWORD', $dbConfig, 'password', '', $dbIsProduction);
 $dbLegacyDsn = $dbConfig['dsn'] ?? null;
 $dbHasHostSettings = isset($dbConfig['host']) || isset($dbConfig['port']) || isset($dbConfig['dbname'])
     || getenv('NIVIS_DB_HOST') !== false || getenv('NIVIS_DB_PORT') !== false || getenv('NIVIS_DB_NAME') !== false;
 
-if (!is_string($dbUser) || $dbUser === '' || !is_string($dbPassword) || ($dbIsProduction && $dbPassword === '')) {
-    nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Set the database username and password in the private hosting configuration.');
+if (!is_string($dbUser) || $dbUser === '') {
+    nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Set the database username in config.production.php or NIVIS_DB_USER.');
+}
+if (!is_string($dbPassword) || ($dbIsProduction && $dbPassword === '')) {
+    nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Set the database password in config.production.php or NIVIS_DB_PASSWORD.');
 }
 
 if ($dbLegacyDsn !== null && !$dbHasHostSettings) {
