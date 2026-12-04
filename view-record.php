@@ -3,12 +3,14 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/admin-records.php';
+require_once __DIR__ . '/includes/store-pricing.php';
 
 $type = $_GET['type'] ?? '';
 $entities = adminRecordTypes();
 $details = [
     'product' => [
-        'product_name' => 'Product name', 'sku' => 'SKU', 'price' => 'Price / MRP',
+        'product_name' => 'Product name', 'sku' => 'SKU', 'price' => 'Original price / MRP',
+        'discount_percent' => 'Discount', 'selling_price' => 'Selling price',
         'product_type' => 'Product type', 'status' => 'Status', 'visibility' => 'Visibility',
         'category_name' => 'Category', 'tax_class_name' => 'Tax class', 'group_name' => 'Attribute group',
         'manage_stock' => 'Manage stock', 'stock_status' => 'Stock status', 'quantity' => 'Quantity',
@@ -38,7 +40,7 @@ $details = [
         'payment_status' => 'Payment status', 'shipment_status' => 'Shipment status',
         'billing_address' => 'Billing address', 'shipping_address' => 'Shipping address',
         'subtotal' => 'Subtotal', 'product_discount' => 'Product discount', 'coupon_code' => 'Coupon',
-        'coupon_discount' => 'Coupon discount', 'shipping_amount' => 'Shipping amount',
+        'coupon_discount' => 'Coupon discount', 'shipping_amount' => 'Shipping charge',
         'shipping_discount' => 'Shipping discount', 'tax_amount' => 'Tax', 'grand_total' => 'Grand total',
         'currency' => 'Currency', 'awb_number' => 'AWB number', 'courier_name' => 'Courier',
         'tracking_url' => 'Tracking URL', 'customer_note' => 'Customer note', 'admin_note' => 'Admin note',
@@ -58,6 +60,11 @@ if ($record === null) {
 
 $images = [];
 if ($type === 'product') {
+    $originalPrice = storePaise($record['price']);
+    $discount = storePaise($record['discount_percent']);
+    $record['selling_price'] = storeMoney(productSellingPrice($originalPrice, $discount));
+    $record['price'] = storeMoney($originalPrice);
+    $record['discount_percent'] = storePercent($discount);
     $stmt = $pdo->prepare(
         'SELECT c.category_name, t.class_name AS tax_class_name, a.group_name
          FROM products p
@@ -83,6 +90,11 @@ if ($type === 'product') {
     $stmt->execute([$id]);
     $record['options'] = implode("\n", $stmt->fetchAll(PDO::FETCH_COLUMN));
 } elseif ($type === 'order') {
+    $shippingRegular = storePaise($record['shipping_amount']);
+    $shippingPayable = max(0, $shippingRegular - storePaise($record['shipping_discount']));
+    $shippingCurrency = $record['currency'];
+    $shippingSetting = $pdo->query('SELECT show_regular_shipping_charge FROM store_settings WHERE id = 1')->fetchColumn();
+    $shippingShowRegular = $shippingSetting === false || (bool) $shippingSetting;
     foreach (['billing_address', 'shipping_address'] as $field) {
         $address = json_decode((string) $record[$field], true);
         if (is_array($address)) {
@@ -138,7 +150,13 @@ require __DIR__ . '/header.php';
                 ?>
                 <div class="col-sm-6 col-lg-4">
                     <dt><?= headerEscape($label) ?></dt>
-                    <dd class="text-break mb-0"><?= $value === '' ? '—' : nl2br(headerEscape($value)) ?></dd>
+                    <dd class="text-break mb-0">
+                        <?php if ($type === 'order' && $field === 'shipping_amount'): ?>
+                            <?php require __DIR__ . '/includes/shipping-price.php'; ?>
+                        <?php else: ?>
+                            <?= $value === '' ? '—' : nl2br(headerEscape($value)) ?>
+                        <?php endif; ?>
+                    </dd>
                 </div>
             <?php endforeach; ?>
         </dl>

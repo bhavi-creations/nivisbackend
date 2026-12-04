@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/includes/admin-auth.php';
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/admin-records.php';
 
 /* ESCAPE HTML */
 
@@ -22,12 +23,21 @@ if (empty($_SESSION['new_page_csrf'])) {
 
 /* DEFAULT VALUES */
 
-$name = '';
-$status = 'active';
-$content = '';
-$url_key = '';
-$meta_title = '';
-$meta_description = '';
+$pageId = isset($_GET['id']) ? adminRecordId($_GET['id']) : null;
+if ($pageId === false) {
+    adminRecordNotFound('pages.php');
+}
+$existingPage = $pageId === null ? [] : adminRecordFind($pdo, 'page', $pageId);
+if ($existingPage === null) {
+    adminRecordNotFound('pages.php');
+}
+$formPage = $pageId === null ? 'new-page.php' : adminRecordEditUrl('page', $pageId);
+$name = $existingPage['name'] ?? '';
+$status = $existingPage['status'] ?? 'active';
+$content = $existingPage['content'] ?? '';
+$url_key = $existingPage['url_key'] ?? '';
+$meta_title = $existingPage['meta_title'] ?? '';
+$meta_description = $existingPage['meta_description'] ?? '';
 
 $errors = [];
 
@@ -134,11 +144,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             SELECT id
             FROM cms_pages
             WHERE url_key = :url_key
+            AND id <> :id
             LIMIT 1
         ");
 
         $check->execute([
-            'url_key' => $url_key
+            'url_key' => $url_key,
+            'id' => $pageId ?? 0,
         ]);
 
         if ($check->fetchColumn()) {
@@ -151,55 +163,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
 
-    /* INSERT INTO DATABASE */
+    /* SAVE TO DATABASE */
 
     if (empty($errors)) {
 
         try {
 
-            $stmt = $pdo->prepare("
-
-                INSERT INTO cms_pages (
-
-                    name,
-                    status,
-                    content,
-                    url_key,
-                    meta_title,
-                    meta_description
-
-                ) VALUES (
-
-                    :name,
-                    :status,
-                    :content,
-                    :url_key,
-                    :meta_title,
-                    :meta_description
-
-                )
-
-            ");
-
-            $stmt->execute([
-
+            $values = [
                 'name' => $name,
-
                 'status' => $status,
-
                 'content' => $content,
-
                 'url_key' => $url_key,
-
                 'meta_title' => $meta_title,
-
-                'meta_description' => $meta_description
-
-            ]);
-
+                'meta_description' => $meta_description,
+            ];
+            if ($pageId === null) {
+                $sql = 'INSERT INTO cms_pages (name, status, content, url_key, meta_title, meta_description)
+                        VALUES (:name, :status, :content, :url_key, :meta_title, :meta_description)';
+            } else {
+                $pdo->beginTransaction();
+                if (adminRecordFind($pdo, 'page', $pageId, true) === null) {
+                    $pdo->rollBack();
+                    adminRecordNotFound('pages.php');
+                }
+                $sql = 'UPDATE cms_pages SET name = :name, status = :status, content = :content,
+                        url_key = :url_key, meta_title = :meta_title, meta_description = :meta_description WHERE id = :id';
+                $values['id'] = $pageId;
+            }
+            $pdo->prepare($sql)->execute($values);
+            if ($pdo->inTransaction()) {
+                $pdo->commit();
+            }
 
             $_SESSION['page_message'] =
-                'Page created successfully.';
+                $pageId === null ? 'Page created successfully.' : 'Page updated successfully.';
 
             unset($_SESSION['new_page_csrf']);
 
@@ -208,6 +205,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
 
         } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
 
             error_log($e->getMessage());
 
@@ -229,6 +229,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 }
 
+if ($pageId !== null) {
+    $adminPageOverride = ['name' => 'Edit CMS Page', 'section' => 'Content', 'parent' => 'pages.php'];
+}
 require __DIR__ . '/header.php';
 ?>
 
@@ -259,10 +262,10 @@ require __DIR__ . '/header.php';
 
                     </span>
 
-                    <h1>Create a New Page</h1>
+                    <h1><?= $pageId === null ? 'Create a New Page' : 'Edit CMS Page' ?></h1>
 
                     <p>
-                        Create and publish content for your website.
+                        <?= $pageId === null ? 'Create and publish content for your website.' : 'Update content for your website.' ?>
                     </p>
 
                 </div>
@@ -300,7 +303,7 @@ require __DIR__ . '/header.php';
             <!-- CREATE PAGE FORM -->
 
             <form method="POST"
-                  action="new-page.php"
+                  action="<?= newPageEscape($formPage) ?>"
                   id="newPagesForm">
 
                 <input type="hidden"

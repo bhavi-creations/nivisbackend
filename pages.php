@@ -617,7 +617,7 @@ require __DIR__ . '/header.php';
 
                                             <!-- EDIT -->
 
-                                            <a href="edit-page.php?id=<?= (int)$item['id']; ?>"
+                                            <a href="new-page.php?id=<?= (int)$item['id']; ?>"
                                                class="page-section-action page-section-edit"
                                                title="Edit Page"
                                                aria-label="Edit page">

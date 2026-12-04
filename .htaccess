@@ -1,7 +1,7 @@
 DirectoryIndex index.php
 
-RedirectMatch 404 (?i)/dependencies/
+RedirectMatch 404 "(?i)/(?:dependencies|\.deploy)(?:/|$)"
 
-<FilesMatch "(?i)^(databash|schema\.sql|composer\.(json|lock))$">
+<FilesMatch "(?i)^(databash|schema\.sql|deployment\.md|composer\.(json|lock)|config(?:\.[a-z0-9_-]+)*\.php)$">
     Require all denied
 </FilesMatch>

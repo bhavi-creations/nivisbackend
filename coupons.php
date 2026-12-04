@@ -647,7 +647,7 @@ require __DIR__ . '/header.php';
 
                                             <!-- EDIT -->
 
-                                            <a href="edit-coupon.php?id=<?= (int)$coupon['id']; ?>"
+                                            <a href="edit-record.php?type=coupon&amp;id=<?= (int)$coupon['id']; ?>"
                                                class="coupon-secction-action coupon-secction-edit"
                                                title="Edit Coupon"
                                                aria-label="Edit coupon">

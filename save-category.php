@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/includes/admin-auth.php';
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/admin-records.php';
 
 
 /* REQUEST METHOD */
@@ -34,11 +35,18 @@ if (
 
 /* REDIRECT ERROR FUNCTION */
 
+$editId = isset($_POST['id']) ? adminRecordId($_POST['id']) : null;
+if ($editId === false) {
+    adminRecordNotFound('categories.php');
+}
+$formPage = $editId === null ? 'new-category.php' : adminRecordEditUrl('category', $editId);
+
 function categoryError($message) {
+    global $formPage;
 
     $_SESSION['error'] = $message;
 
-    header('Location: new-category.php');
+    header('Location: ' . $formPage, true, 303);
 
     exit;
 
@@ -158,6 +166,12 @@ try {
 
     $pdo->beginTransaction();
 
+    $existingCategory = $editId === null ? null : adminRecordFind($pdo, 'category', $editId, true);
+    if ($editId !== null && $existingCategory === null) {
+        $pdo->rollBack();
+        adminRecordNotFound('categories.php');
+    }
+    $imagePath = $existingCategory['category_image'] ?? null;
 
     /* CHECK DUPLICATE URL KEY */
 
@@ -166,13 +180,15 @@ try {
         SELECT id
         FROM categories
         WHERE slug = :slug
+        AND id <> :id
         LIMIT 1
 
     ");
 
     $checkSlug->execute([
 
-        'slug' => $slug
+        'slug' => $slug,
+        'id' => $editId ?? 0,
 
     ]);
 
@@ -188,32 +204,24 @@ try {
     /* CHECK PARENT CATEGORY */
 
     if ($parentId !== null) {
-
-        $parentStmt = $pdo->prepare("
-
-            SELECT id
-            FROM categories
-            WHERE id = :id
-            AND status = 1
-            AND deleted_at IS NULL
-            FOR UPDATE
-
-        ");
-
-        $parentStmt->execute([
-
-            'id' => $parentId
-
-        ]);
-
-        if (!$parentStmt->fetch()) {
-
-            throw new DomainException(
-                'Selected parent category does not exist.'
-            );
-
+        $parentStmt = $pdo->prepare(
+            'SELECT id, parent_id, status, deleted_at FROM categories WHERE id = ? FOR UPDATE'
+        );
+        $seen = [];
+        $ancestorId = $parentId;
+        while ($ancestorId !== null) {
+            if ($ancestorId === $editId || isset($seen[$ancestorId])) {
+                throw new DomainException('Select a parent outside this category and its subcategories.');
+            }
+            $seen[$ancestorId] = true;
+            $parentStmt->execute([$ancestorId]);
+            $ancestor = $parentStmt->fetch();
+            if (!$ancestor || ($ancestorId === $parentId && ($ancestor['deleted_at'] !== null
+                || ((int) $ancestor['status'] !== 1 && $parentId !== (int) ($existingCategory['parent_id'] ?? 0))))) {
+                throw new DomainException('Selected parent category does not exist or is inactive.');
+            }
+            $ancestorId = $ancestor['parent_id'] === null ? null : (int) $ancestor['parent_id'];
         }
-
     }
 
 
@@ -333,9 +341,9 @@ try {
     }
 
 
-    /* INSERT CATEGORY INTO DATABASE */
+    /* SAVE CATEGORY */
 
-    $stmt = $pdo->prepare("
+    $sql = $editId === null ? "
 
         INSERT INTO categories (
 
@@ -387,9 +395,13 @@ try {
 
         )
 
-    ");
+    " : "UPDATE categories SET
+        category_name = :category_name, slug = :slug, description = :description, category_image = :category_image,
+        parent_id = :parent_id, status = :status, include_in_menu = :include_in_menu, show_products = :show_products,
+        meta_title = :meta_title, meta_description = :meta_description
+        WHERE id = :id";
 
-    $stmt->execute([
+    $values = [
 
         'category_name' => $categoryName,
 
@@ -411,7 +423,11 @@ try {
 
         'meta_description' => $metaDescription
 
-    ]);
+    ];
+    if ($editId !== null) {
+        $values['id'] = $editId;
+    }
+    $pdo->prepare($sql)->execute($values);
 
     $pdo->commit();
 
@@ -420,7 +436,7 @@ try {
 
     $_SESSION['success'] =
 
-        'Category created successfully.';
+        $editId === null ? 'Category created successfully.' : 'Category updated successfully.';
 
 
     /* REDIRECT TO CATEGORIES PAGE */

@@ -1,513 +1,220 @@
 <?php
 
 require_once __DIR__ . '/includes/admin-auth.php';
+require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/store-pricing.php';
 
-// Dashboard statistics
-$dashboardStats = [
-    'total_orders' => 194,
-    'lifetime_sales' => 79357.82,
-    'completed_percentage' => 1,
-    'cancelled_percentage' => 0
+$orders = $pdo->query(
+    "SELECT COUNT(*) AS total, SUM(order_status = 'completed') AS completed,
+            SUM(order_status = 'canceled') AS canceled,
+            COALESCE(SUM(CASE WHEN order_status <> 'canceled' THEN grand_total ELSE 0 END), 0) AS sales
+     FROM orders"
+)->fetch();
+
+$totalOrders = (int) $orders['total'];
+$completed = $totalOrders > 0 ? (int) round((int) $orders['completed'] * 100 / $totalOrders) : 0;
+$canceled = $totalOrders > 0 ? min(100 - $completed, (int) round((int) $orders['canceled'] * 100 / $totalOrders)) : 0;
+$other = $totalOrders > 0 ? 100 - $completed - $canceled : 0;
+$sales = storeMoney(storePaise($orders['sales']));
+
+$today = new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata'));
+$tomorrow = $today->modify('+1 day');
+$periods = [
+    'daily' => [$today->modify('-6 days'), '+1 day', 'D d', 7],
+    'weekly' => [$today->modify('monday this week')->modify('-5 weeks'), '+1 week', 'd M', 6],
+    'monthly' => [$today->modify('first day of this month')->modify('-5 months'), '+1 month', 'M Y', 6],
 ];
+$period = $_GET['period'] ?? 'monthly';
+if (!is_string($period) || !isset($periods[$period])) {
+    $period = 'monthly';
+}
 
-$dashboardStats['other_percentage'] = max(
-    0,
-    100 - $dashboardStats['completed_percentage']
-        - $dashboardStats['cancelled_percentage']
+[$periodStart, $interval, $labelFormat, $bucketCount] = $periods[$period];
+$ordersByDay = $pdo->prepare(
+    'SELECT DATE(created_at), COUNT(*) FROM orders WHERE created_at >= ? AND created_at < ? GROUP BY DATE(created_at)'
 );
+$ordersByDay->execute([$periodStart->format('Y-m-d'), $tomorrow->format('Y-m-d')]);
+$dailyCounts = $ordersByDay->fetchAll(PDO::FETCH_KEY_PAIR);
+$chartCounts = [];
+$start = $periodStart;
+for ($index = 0; $index < $bucketCount; $index++) {
+    $end = $start->modify($interval);
+    $count = 0;
+    for ($day = $start; $day < $end && $day < $tomorrow; $day = $day->modify('+1 day')) {
+        $count += (int) ($dailyCounts[$day->format('Y-m-d')] ?? 0);
+    }
+    $chartCounts[$start->format($labelFormat)] = $count;
+    $start = $end;
+}
+$chartMax = max($chartCounts);
 
-// Best selling products
 $dashboardProducts = [
-    [
-        'name' => 'Foaming Face Wash',
-        'image' => 'assets/images/foaming-face-wash.webp',
-        'price' => 301,
-        'sold' => 16
-    ],
-    [
-        'name' => 'Vit C Face Wash',
-        'image' => 'assets/images/vit-c-face-wash.webp',
-        'price' => 360,
-        'sold' => 15
-    ],
-    [
-        'name' => 'Baby Oil',
-        'image' => 'assets/images/baby-oil.webp',
-        'price' => 234,
-        'sold' => 14
-    ],
-    [
-        'name' => 'Foot Cream',
-        'image' => 'assets/images/foot-cream.webp',
-        'price' => 405,
-        'sold' => 13
-    ],
-    [
-        'name' => 'Foaming Face Wash - Acne',
-        'image' => 'assets/images/acne-face-wash.webp',
-        'price' => 301,
-        'sold' => 9
-    ]
+    ['Foaming Face Wash', 'foaming-face-wash.webp', 30100, 16],
+    ['Vit C Face Wash', 'vit-c-face-wash.webp', 36000, 15],
+    ['Baby Oil', 'baby-oil.webp', 23400, 14],
+    ['Foot Cream', 'foot-cream.webp', 40500, 13],
+    ['Foaming Face Wash - Acne', 'acne-face-wash.webp', 30100, 9],
 ];
 
-// Summary cards
 $dashboardCards = [
-    [
-        'title' => 'Lifetime Sales',
-        'value' => '₹' . number_format(
-            $dashboardStats['lifetime_sales'], 2
-        ),
-        'icon' => 'bi-currency-rupee',
-        'color' => 'navy',
-        'description' => 'Total store sales'
-    ],
-    [
-        'title' => 'Total Orders',
-        'value' => number_format(
-            $dashboardStats['total_orders']
-        ),
-        'icon' => 'bi-bag-check',
-        'color' => 'blue',
-        'description' => 'Lifetime orders received'
-    ],
-    [
-        'title' => 'Completed Orders',
-        'value' => $dashboardStats['completed_percentage'] . '%',
-        'icon' => 'bi-check-circle',
-        'color' => 'green',
-        'description' => 'Order completion rate'
-    ],
-    [
-        'title' => 'Cancelled Orders',
-        'value' => $dashboardStats['cancelled_percentage'] . '%',
-        'icon' => 'bi-x-circle',
-        'color' => 'red',
-        'description' => 'Order cancellation rate'
-    ]
+    ['Lifetime Sales', $sales, 'bi-currency-rupee', 'navy', 'Total sales excluding canceled orders'],
+    ['Total Orders', number_format($totalOrders), 'bi-bag-check', 'blue', 'Lifetime orders received'],
+    ['Completed Orders', $completed . '%', 'bi-check-circle', 'green', 'Order completion rate'],
+    ['Cancelled Orders', $canceled . '%', 'bi-x-circle', 'red', 'Order cancellation rate'],
 ];
 
 require __DIR__ . '/header.php';
 ?>
-
 <section class="dashboard">
-
-    <div class="container-fluid">
-
-        <!-- Dashboard Header -->
-
+    <div class="dashboard-inner">
         <div class="dashboard-header">
-
-            <div>
-                <div class="dashboard-eyebrow">
-                    STORE OVERVIEW
-                </div>
-
-                <h1 class="dashboard-title">
-                    Dashboard
-                </h1>
-
-                <p class="dashboard-subtitle">
-                    Monitor your store performance,
-                    sales and orders.
-                </p>
-            </div>
-
+            <h1 class="dashboard-title">Dashboard</h1>
             <div class="dashboard-date">
-                <i class="bi bi-calendar3"></i>
-
-                <span>
-                    <?= date('d M, Y'); ?>
-                </span>
+                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                <time datetime="<?= $today->format('Y-m-d') ?>"><?= $today->format('d M, Y') ?></time>
             </div>
-
         </div>
 
-
-        <!-- Summary Cards -->
-
-        <div class="row g-3 g-xl-4 mb-4">
-
-            <?php foreach ($dashboardCards as $card): ?>
-
-                <div class="col-12 col-sm-6 col-xl-3">
-
-                    <div class="dashboard-summary-card">
-
-                        <div class="dashboard-summary-top">
-
-                            <span class="dashboard-summary-label">
-                                <?= htmlspecialchars($card['title']); ?>
-                            </span>
-
-                            <div class="dashboard-summary-icon
-                                dashboard-icon-<?= htmlspecialchars($card['color']); ?>">
-
-                                <i class="bi <?= htmlspecialchars($card['icon']); ?>"></i>
-
-                            </div>
-
+        <div class="dashboard-summary-grid">
+            <?php foreach ($dashboardCards as [$title, $value, $icon, $color, $description]): ?>
+                <div class="dashboard-summary-card">
+                    <div class="dashboard-summary-top">
+                        <h2 class="dashboard-summary-label"><?= headerEscape($title) ?></h2>
+                        <div class="dashboard-summary-icon dashboard-icon-<?= $color ?>" aria-hidden="true">
+                            <i class="bi <?= $icon ?>"></i>
                         </div>
-
-                        <h2 class="dashboard-summary-value">
-                            <?= htmlspecialchars($card['value']); ?>
-                        </h2>
-
-                        <p class="dashboard-summary-description">
-                            <?= htmlspecialchars($card['description']); ?>
-                        </p>
-
                     </div>
-
+                    <p class="dashboard-summary-value"><?= headerEscape($value) ?></p>
+                    <p class="dashboard-summary-description"><?= headerEscape($description) ?></p>
                 </div>
-
             <?php endforeach; ?>
-
         </div>
 
-
-        <!-- Sales and Lifetime Statistics -->
-
-        <div class="row g-4">
-
-            <!-- Sales Statistics -->
-
-            <div class="col-12 col-xl-8">
-
-                <div class="dashboard-card h-100">
-
-                    <div class="dashboard-card-header">
-
-                        <div>
-
-                            <h3 class="dashboard-card-title">
-                                Sales Statistics
-                            </h3>
-
-                            <p class="dashboard-card-subtitle">
-                                Overview of sales data
-                                over selected periods
-                            </p>
-
-                        </div>
-
-                        <div class="dashboard-period-filter">
-
-                            <button type="button"
-                                    class="dashboard-period-btn"
-                                    data-period="daily"
-                                    aria-pressed="false">
-                                Daily
-                            </button>
-
-                            <button type="button"
-                                    class="dashboard-period-btn"
-                                    data-period="weekly"
-                                    aria-pressed="false">
-                                Weekly
-                            </button>
-
-                            <button type="button"
-                                    class="dashboard-period-btn active"
-                                    data-period="monthly"
-                                    aria-pressed="true">
-                                Monthly
-                            </button>
-
-                        </div>
-
+        <div class="dashboard-content-grid">
+            <article class="dashboard-card dashboard-sales-card">
+                <div class="dashboard-card-header">
+                    <div>
+                        <h2 class="dashboard-card-title">Sales Statistics</h2>
+                        <p class="dashboard-card-subtitle">Orders by period</p>
                     </div>
+                    <nav class="dashboard-period-filter" aria-label="Sales period">
+                        <?php foreach (array_keys($periods) as $option): ?>
+                            <a href="?period=<?= $option ?>" class="dashboard-period-btn<?= $option === $period ? ' active' : '' ?>"
+                               <?= $option === $period ? 'aria-current="page"' : '' ?>><?= ucfirst($option) ?></a>
+                        <?php endforeach; ?>
+                    </nav>
+                </div>
+                <div class="dashboard-sales-chart">
+                    <?php if ($chartMax === 0): ?>
+                        <p class="dashboard-chart-empty">No orders in this period.</p>
+                    <?php else: ?>
+                        <ul class="dashboard-chart-bars" aria-label="Order volumes">
+                            <?php foreach ($chartCounts as $label => $count): ?>
+                                <li>
+                                    <span class="dashboard-bar-track" aria-hidden="true">
+                                        <span style="--bar-height: <?= (int) round($count * 100 / $chartMax) ?>%"></span>
+                                    </span>
+                                    <strong><?= number_format($count) ?></strong>
+                                    <span><?= headerEscape($label) ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
+            </article>
 
-                    <div class="dashboard-chart-info">
-
-                        <span class="dashboard-chart-dot"></span>
-
-                        <span>Order Volume</span>
-
+            <article class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <div>
+                        <h2 class="dashboard-card-title">Lifetime Sales</h2>
+                        <p class="dashboard-card-subtitle">Sales and order status</p>
                     </div>
-
-                    <div class="dashboard-sales-chart">
-
-                        <canvas id="dashboardSalesChart"></canvas>
-
-                    </div>
-
+                    <div class="dashboard-small-icon" aria-hidden="true"><i class="bi bi-pie-chart"></i></div>
                 </div>
 
-            </div>
-
-
-            <!-- Lifetime Sales -->
-
-            <div class="col-12 col-xl-4">
-
-                <div class="dashboard-card h-100">
-
-                    <div class="dashboard-card-header">
-
-                        <div>
-
-                            <h3 class="dashboard-card-title">
-                                Lifetime Sales
-                            </h3>
-
-                            <p class="dashboard-card-subtitle">
-                                Overview of total sales
-                                and order status
-                            </p>
-
-                        </div>
-
-                        <div class="dashboard-small-icon">
-                            <i class="bi bi-pie-chart"></i>
-                        </div>
-
+                <div class="dashboard-lifetime-chart"
+                     style="--orders-other: <?= $other ?>%; --orders-complete: <?= $totalOrders > 0 ? 100 - $canceled : 0 ?>%;
+                            --orders-total: <?= $totalOrders > 0 ? 100 : 0 ?>%;">
+                    <div class="dashboard-donut-center">
+                        <strong><?= number_format($totalOrders) ?></strong>
+                        <span>Total Orders</span>
                     </div>
-
-                    <div class="dashboard-lifetime-chart">
-
-                        <canvas id="dashboardLifetimeChart"></canvas>
-
-                        <div class="dashboard-donut-center">
-
-                            <strong>
-                                <?= number_format($dashboardStats['total_orders']); ?>
-                            </strong>
-
-                            <span>Total Orders</span>
-
-                        </div>
-
-                    </div>
-
-                    <div class="dashboard-lifetime-details">
-
-                        <div class="dashboard-lifetime-row">
-
-                            <div>
-                                <span class="dashboard-status-dot dashboard-dot-navy"></span>
-                                Other Orders
-                            </div>
-
-                            <strong>
-                                <?= $dashboardStats['other_percentage']; ?>%
-                            </strong>
-
-                        </div>
-
-                        <div class="dashboard-lifetime-row">
-
-                            <div>
-                                <span class="dashboard-status-dot dashboard-dot-green"></span>
-                                Completed
-                            </div>
-
-                            <strong>
-                                <?= $dashboardStats['completed_percentage']; ?>%
-                            </strong>
-
-                        </div>
-
-                        <div class="dashboard-lifetime-row">
-
-                            <div>
-                                <span class="dashboard-status-dot dashboard-dot-red"></span>
-                                Cancelled
-                            </div>
-
-                            <strong>
-                                <?= $dashboardStats['cancelled_percentage']; ?>%
-                            </strong>
-
-                        </div>
-
-                    </div>
-
-                    <div class="dashboard-lifetime-revenue">
-
-                        <span>Total Lifetime Revenue</span>
-
-                        <strong>
-                            ₹<?= number_format($dashboardStats['lifetime_sales'], 2); ?>
-                        </strong>
-
-                    </div>
-
                 </div>
 
-            </div>
-
-
-            <!-- Best Sellers -->
-
-            <div class="col-12">
-
-                <div class="dashboard-card">
-
-                    <div class="dashboard-card-header">
-
-                        <div>
-
-                            <h3 class="dashboard-card-title">
-                                Best Sellers
-                            </h3>
-
-                            <p class="dashboard-card-subtitle">
-                                A list of your best selling products
-                            </p>
-
+                <div class="dashboard-lifetime-details">
+                    <?php foreach ([
+                        ['Other Orders', 'navy', $other],
+                        ['Completed', 'green', $completed],
+                        ['Cancelled', 'red', $canceled],
+                    ] as [$label, $color, $percent]): ?>
+                        <div class="dashboard-lifetime-row">
+                            <div><span class="dashboard-status-dot dashboard-dot-<?= $color ?>" aria-hidden="true"></span><?= $label ?></div>
+                            <strong><?= $percent ?>%</strong>
                         </div>
+                    <?php endforeach; ?>
+                </div>
 
-                        <a href="products.php"
-                           class="dashboard-view-btn">
+                <div class="dashboard-lifetime-revenue">
+                    <span>Total Lifetime Revenue</span>
+                    <strong><?= headerEscape($sales) ?></strong>
+                </div>
+            </article>
 
-                            View All Products
-
-                            <i class="bi bi-arrow-up-right"></i>
-
-                        </a>
-
-                    </div>
-
-                    <div class="table-responsive">
-
-                        <table class="table dashboard-product-table align-middle">
-
-                            <thead>
-
-                                <tr>
-                                    <th scope="col">Product Name</th>
-                                    <th scope="col">Price</th>
-                                    <th scope="col">Units Sold</th>
-                                    <th scope="col">Sales Performance</th>
-                                </tr>
-
-                            </thead>
-
-                            <tbody>
-
+            <article class="dashboard-card dashboard-best-sellers">
+                <div class="dashboard-card-header">
+                    <h2 class="dashboard-card-title">Sample Best Sellers</h2>
+                    <a href="products.php" class="dashboard-view-btn">
+                        View All Products <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table dashboard-product-table align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">Product Name</th>
+                                <th scope="col">Price</th>
+                                <th scope="col">Units Sold</th>
+                                <th scope="col">Sales Performance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php $maxSold = max(array_column($dashboardProducts, 3)); ?>
+                            <?php foreach ($dashboardProducts as [$name, $image, $price, $sold]): ?>
                                 <?php
-
-                                $dashboardMaxSold = max(
-                                    1,
-                                    ...array_column(
-                                        $dashboardProducts,
-                                        'sold'
-                                    )
-                                );
-
-                                foreach ($dashboardProducts as $product):
-
-                                    $performance = (
-                                        $product['sold'] /
-                                        $dashboardMaxSold
-                                    ) * 100;
-
+                                $imagePath = 'assets/images/' . $image;
+                                $performance = (int) round($sold * 100 / $maxSold);
                                 ?>
-
-                                    <tr>
-
-                                        <td>
-
-                                            <div class="dashboard-product-info">
-
-                                                <div class="dashboard-product-image">
-
-                                                    <?php if (is_file(__DIR__ . '/' . $product['image'])): ?>
-
-                                                        <img
-                                                            src="<?= htmlspecialchars($product['image']); ?>"
-                                                            alt="<?= htmlspecialchars($product['name']); ?>"
-                                                            loading="lazy">
-
-                                                    <?php else: ?>
-
-                                                        <i class="bi bi-box-seam"></i>
-
-                                                    <?php endif; ?>
-
-                                                </div>
-
-                                                <span class="dashboard-product-name">
-                                                    <?= htmlspecialchars($product['name']); ?>
-                                                </span>
-
+                                <tr>
+                                    <td>
+                                        <div class="dashboard-product-info">
+                                            <div class="dashboard-product-image">
+                                                <?php if (is_file(__DIR__ . '/' . $imagePath)): ?>
+                                                    <img src="<?= headerEscape($imagePath) ?>" alt="" loading="lazy">
+                                                <?php else: ?>
+                                                    <i class="bi bi-box-seam" aria-hidden="true"></i>
+                                                <?php endif; ?>
                                             </div>
-
-                                        </td>
-
-                                        <td class="dashboard-product-price">
-
-                                            ₹<?= number_format($product['price'], 2); ?>
-
-                                        </td>
-
-                                        <td>
-
-                                            <span class="dashboard-sold-badge">
-
-                                                <?= (int) $product['sold']; ?> sold
-
-                                            </span>
-
-                                        </td>
-
-                                        <td>
-
-                                            <div class="dashboard-performance">
-
-                                                <div class="dashboard-progress-track"
-                                                     role="progressbar"
-                                                     aria-label="Sales relative to top seller"
-                                                     aria-valuenow="<?= round($performance); ?>"
-                                                     aria-valuemin="0"
-                                                     aria-valuemax="100">
-
-                                                    <div class="dashboard-progress-fill"
-                                                         style="width: <?= round($performance); ?>%">
-
-                                                    </div>
-
-                                                </div>
-
-                                                <span>
-                                                    <?= round($performance); ?>%
-                                                </span>
-
+                                            <span class="dashboard-product-name"><?= headerEscape($name) ?></span>
+                                        </div>
+                                    </td>
+                                    <td class="dashboard-product-price"><?= storeMoney($price) ?></td>
+                                    <td><span class="dashboard-sold-badge"><?= $sold ?> sold</span></td>
+                                    <td>
+                                        <div class="dashboard-performance">
+                                            <div class="dashboard-progress-track" role="progressbar" aria-label="Sales relative to top seller"
+                                                 aria-valuenow="<?= $performance ?>" aria-valuemin="0" aria-valuemax="100">
+                                                <div class="dashboard-progress-fill" style="width: <?= $performance ?>%"></div>
                                             </div>
-
-                                        </td>
-
-                                    </tr>
-
-                                <?php endforeach; ?>
-
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
+                                            <span><?= $performance ?>%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
                 </div>
-
-            </div>
-
+            </article>
         </div>
-
     </div>
-
 </section>
-
-
-<!-- PHP data for JavaScript -->
-
-<script type="application/json" id="dashboardStatsData">
-    <?= json_encode(
-        $dashboardStats,
-        JSON_HEX_TAG |
-        JSON_HEX_AMP |
-        JSON_HEX_APOS |
-        JSON_HEX_QUOT
-    ); ?>
-</script>
-
 <?php require __DIR__ . '/footer.php'; ?>

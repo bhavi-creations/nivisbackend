@@ -542,7 +542,7 @@ require __DIR__ . '/header.php';
 
                                             <div>
 
-                                                <a href="view-customer.php?id=<?= (int)$customer['id']; ?>"
+                                                <a href="view-record.php?type=customer&amp;id=<?= (int)$customer['id']; ?>"
                                                    class="customer-section-name">
 
                                                     <?= customerEscape(
@@ -624,7 +624,7 @@ require __DIR__ . '/header.php';
 
                                         <div class="customer-section-actions">
 
-                                            <a href="view-customer.php?id=<?= (int)$customer['id']; ?>"
+                                            <a href="view-record.php?type=customer&amp;id=<?= (int)$customer['id']; ?>"
                                                class="customer-section-view"
                                                title="View Customer"
                                                aria-label="View customer">

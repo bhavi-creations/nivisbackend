@@ -1,414 +1,128 @@
 <?php
 
 require_once __DIR__ . '/includes/admin-auth.php';
+require_once __DIR__ . '/includes/catalog-post.php';
+require_once __DIR__ . '/includes/admin-records.php';
+
+requireCatalogPost();
 require_once __DIR__ . '/includes/db.php';
 
-
-/* REQUEST METHOD */
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-
-    http_response_code(405);
-
-    exit('Invalid request method.');
-
+$editId = isset($_POST['id']) ? adminRecordId($_POST['id']) : null;
+if ($editId === false) {
+    adminRecordNotFound('attributes.php');
 }
-
-
-/* CSRF VALIDATION */
-
-$token = $_POST['csrf_token'] ?? '';
-
-if (
-    !is_string($token) ||
-    empty($_SESSION['csrf_token']) ||
-    !hash_equals($_SESSION['csrf_token'], $token)
-) {
-
-    http_response_code(403);
-
-    exit('Invalid security token.');
-
-}
-
-
-/* REDIRECT ERROR FUNCTION */
-
-function attributeError($message) {
-
-    $_SESSION['error'] = $message;
-
-    header('Location: new-attribute.php');
-
-    exit;
-
-}
-
-
-/* GET FORM VALUES */
-
-function attributePostString($key) {
-
-    $value = $_POST[$key] ?? '';
-
-    return is_string($value) ? trim($value) : '';
-
-}
-
-$name = attributePostString('attribute_name');
-
-$code = attributePostString('attribute_code');
-
-$type = attributePostString('attribute_type');
-
-$group = attributePostString('group_name');
-
-$required = attributePostString('is_required');
-
-$filterable = attributePostString('is_filterable');
-
-$displayFrontend = attributePostString(
-    'display_on_frontend'
-);
-
-$sortOrder = filter_var(
-
-    $_POST['sort_order'] ?? null,
-
-    FILTER_VALIDATE_INT,
-
-    [
-
-        'options' => [
-
-            'min_range' => 0,
-
-            'max_range' => 2147483647
-
-        ]
-
-    ]
-
-);
-
-
-/* VALIDATION */
-
-if (
-    $name === '' ||
-    $code === '' ||
-    $group === ''
-) {
-
-    attributeError('Please fill all required fields.');
-
-}
-
-if (
-    mb_strlen($name) > 255 ||
-    mb_strlen($code) > 150 ||
-    mb_strlen($group) > 150
-) {
-
-    attributeError('Field length exceeds the allowed limit.');
-
-}
-
-if (!preg_match('/^[a-z0-9_]+$/D', $code)) {
-
-    attributeError('Invalid attribute code.');
-
-}
-
-$allowedTypes = [
-
-    'text',
-    'select',
-    'multiselect',
-    'textarea'
-
-];
-
-if (!in_array($type, $allowedTypes, true)) {
-
-    attributeError('Invalid attribute type.');
-
-}
-
-foreach ([$required, $filterable, $displayFrontend] as $value) {
-
-    if (!in_array($value, ['0', '1'], true)) {
-
-        attributeError('Invalid attribute setting.');
-
-    }
-
-}
-
-if ($sortOrder === false) {
-
-    attributeError('Invalid sort order.');
-
-}
-
-
-/* VALIDATE ATTRIBUTE OPTIONS */
-
-$options = [];
-
-if (in_array($type, ['select', 'multiselect'], true)) {
-
-    $rawOptions = $_POST['options'] ?? [];
-
-    if (!is_array($rawOptions)) {
-
-        attributeError('Invalid attribute options.');
-
-    }
-
-    $seenOptions = [];
-
-    foreach ($rawOptions as $option) {
-
-        if (!is_string($option)) {
-
-            attributeError('Invalid option value.');
-
-        }
-
-        $option = trim($option);
-
-        if ($option === '') {
-
-            attributeError('Option values cannot be empty.');
-
-        }
-
-        if (mb_strlen($option) > 255) {
-
-            attributeError('Option value is too long.');
-
-        }
-
-        $normalized = mb_strtolower($option, 'UTF-8');
-
-        if (in_array($normalized, $seenOptions, true)) {
-
-            attributeError('Duplicate option values are not allowed.');
-
-        }
-
-        $seenOptions[] = $normalized;
-
-        $options[] = $option;
-
-    }
-
-    if (empty($options)) {
-
-        attributeError('Please add at least one attribute option.');
-
-    }
-
-}
-
-
-/* SAVE ATTRIBUTE */
+$formPage = $editId === null ? 'new-attribute.php' : adminRecordEditUrl('attribute', $editId);
 
 try {
+    $name = catalogPostText($_POST, 'attribute_name', 'attribute name', 255);
+    $code = catalogPostText($_POST, 'attribute_code', 'attribute code', 150);
+    $group = catalogPostText($_POST, 'group_name', 'group name', 150);
+    $type = catalogPostChoice($_POST, 'attribute_type', 'attribute type', [
+        'text', 'select', 'multiselect', 'textarea', 'number', 'boolean', 'date',
+    ]);
+    $required = catalogPostChoice($_POST, 'is_required', 'required setting', ['0', '1']);
+    $filterable = catalogPostChoice($_POST, 'is_filterable', 'filterable setting', ['0', '1']);
+    $displayFrontend = catalogPostChoice($_POST, 'display_on_frontend', 'storefront setting', ['0', '1']);
+    $sortOrder = catalogPostInteger($_POST['sort_order'] ?? null, 'sort order', 0, 2147483647);
+
+    if ($name === '' || $group === '' || !preg_match('/^[a-z0-9_]+$/D', $code)) {
+        throw new InvalidArgumentException('Enter a name, group and code. Use lowercase letters, numbers or underscores in the code.');
+    }
+
+    $options = [];
+    if (in_array($type, ['select', 'multiselect'], true)) {
+        $rawOptions = $_POST['options'] ?? [];
+        if ($editId !== null && isset($_POST['option_list'])) {
+            $list = catalogPostText($_POST, 'option_list', 'option list', 50000);
+            $rawOptions = array_filter(array_map('trim', preg_split('/\R/', $list)), 'strlen');
+        }
+        if (!is_array($rawOptions) || $rawOptions === []) {
+            throw new InvalidArgumentException('Add at least one attribute option.');
+        }
+        $seenOptions = [];
+        foreach ($rawOptions as $option) {
+            if (!is_string($option) || trim($option) === '' || mb_strlen($option, 'UTF-8') > 255) {
+                throw new InvalidArgumentException('Enter an option of 1 to 255 characters in each row.');
+            }
+            $option = trim($option);
+            $normalized = mb_strtolower($option, 'UTF-8');
+            if (isset($seenOptions[$normalized])) {
+                throw new InvalidArgumentException('Duplicate option values are not allowed.');
+            }
+            $seenOptions[$normalized] = true;
+            $options[] = $option;
+        }
+    }
 
     $pdo->beginTransaction();
-
-
-    /* CHECK DUPLICATE ATTRIBUTE CODE */
-
-    $check = $pdo->prepare("
-
-        SELECT id
-
-        FROM attributes
-
-        WHERE attribute_code = :code
-
-        LIMIT 1
-
-    ");
-
-    $check->execute([
-
-        'code' => $code
-
-    ]);
-
-    if ($check->fetchColumn()) {
-
+    if ($editId !== null && adminRecordFind($pdo, 'attribute', $editId, true) === null) {
         $pdo->rollBack();
-
-        attributeError('Attribute code already exists.');
-
+        adminRecordNotFound('attributes.php');
     }
 
-
-    /* SAVE GROUP IF NOT EXISTS */
-
-    $groupStmt = $pdo->prepare("
-
-        INSERT INTO attribute_groups (group_name)
-
-        VALUES (:group_name)
-
-        ON DUPLICATE KEY UPDATE
-
-        group_name = group_name
-
-    ");
-
-    $groupStmt->execute([
-
-        'group_name' => $group
-
-    ]);
-
-
-    /* INSERT ATTRIBUTE */
-
-    $stmt = $pdo->prepare("
-
-        INSERT INTO attributes (
-
-            attribute_name,
-
-            attribute_code,
-
-            group_name,
-
-            attribute_type,
-
-            is_required,
-
-            is_filterable,
-
-            display_on_frontend,
-
-            sort_order
-
-        ) VALUES (
-
-            :attribute_name,
-
-            :attribute_code,
-
-            :group_name,
-
-            :attribute_type,
-
-            :is_required,
-
-            :is_filterable,
-
-            :display_on_frontend,
-
-            :sort_order
-
-        )
-
-    ");
-
-    $stmt->execute([
-
-        'attribute_name' => $name,
-
-        'attribute_code' => $code,
-
-        'group_name' => $group,
-
-        'attribute_type' => $type,
-
-        'is_required' => (int)$required,
-
-        'is_filterable' => (int)$filterable,
-
-        'display_on_frontend' => (int)$displayFrontend,
-
-        'sort_order' => $sortOrder
-
-    ]);
-
-    $attributeId = $pdo->lastInsertId();
-
-
-    /* SAVE ATTRIBUTE OPTIONS */
-
-    if (!empty($options)) {
-
-        $optionStmt = $pdo->prepare("
-
-            INSERT INTO attribute_options (
-
-                attribute_id,
-
-                option_label,
-
-                option_value,
-
-                sort_order
-
-            ) VALUES (
-
-                :attribute_id,
-
-                :option_label,
-
-                :option_value,
-
-                :sort_order
-
-            )
-
-        ");
-
-        foreach ($options as $index => $option) {
-
-            $optionStmt->execute([
-
-                'attribute_id' => $attributeId,
-
-                'option_label' => $option,
-
-                'option_value' => $option,
-
-                'sort_order' => $index
-
-            ]);
-
+    $check = $pdo->prepare('SELECT id FROM attributes WHERE attribute_code = ? AND id <> ?');
+    $check->execute([$code, $editId ?? 0]);
+    if ($check->fetchColumn()) {
+        throw new InvalidArgumentException('Attribute code already exists.');
+    }
+
+    $pdo->prepare('INSERT INTO attribute_groups (group_name) VALUES (?) ON DUPLICATE KEY UPDATE group_name = group_name')
+        ->execute([$group]);
+    $values = [$name, $code, $group, $type, $required, $filterable, $displayFrontend, $sortOrder];
+    if ($editId === null) {
+        $stmt = $pdo->prepare('INSERT INTO attributes (
+            attribute_name, attribute_code, group_name, attribute_type, is_required, is_filterable, display_on_frontend, sort_order
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt->execute($values);
+        $attributeId = $pdo->lastInsertId();
+    } else {
+        $stmt = $pdo->prepare('UPDATE attributes SET attribute_name = ?, attribute_code = ?, group_name = ?,
+            attribute_type = ?, is_required = ?, is_filterable = ?, display_on_frontend = ?, sort_order = ? WHERE id = ?');
+        $stmt->execute([...$values, $editId]);
+        $attributeId = $editId;
+    }
+
+    $existingLabels = [];
+    if ($editId !== null) {
+        $existing = $pdo->prepare('SELECT option_label, option_value FROM attribute_options WHERE attribute_id = ?');
+        $existing->execute([$editId]);
+        $existingLabels = $existing->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
+    $optionSql = 'INSERT INTO attribute_options (attribute_id, option_label, option_value, sort_order) VALUES (?, ?, ?, ?)';
+    if ($editId !== null) {
+        $optionSql .= ' ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), option_label = VALUES(option_label), sort_order = VALUES(sort_order)';
+    }
+    $saveOption = $pdo->prepare($optionSql);
+    $keptIds = [];
+    foreach ($options as $index => $option) {
+        $saveOption->execute([$attributeId, $option, $existingLabels[$option] ?? $option, $index]);
+        $optionId = $pdo->lastInsertId();
+        if (isset($keptIds[$optionId])) {
+            throw new InvalidArgumentException('Duplicate option values are not allowed.');
         }
-
+        $keptIds[$optionId] = $optionId;
     }
 
-
-    /* COMMIT TRANSACTION */
+    if ($editId !== null) {
+        $preserve = $keptIds ? ' AND id NOT IN (' . implode(', ', array_fill(0, count($keptIds), '?')) . ')' : '';
+        $pdo->prepare('DELETE FROM attribute_options WHERE attribute_id = ?' . $preserve)
+            ->execute([$attributeId, ...array_values($keptIds)]);
+    }
 
     $pdo->commit();
-
-    $_SESSION['success'] =
-        'Attribute created successfully.';
-
-    header('Location: attributes.php');
-
-    exit;
-
+    catalogReturn('attributes.php', 'success', $editId === null ? 'Attribute created successfully.' : 'Attribute updated successfully.');
 } catch (Throwable $e) {
-
     if ($pdo->inTransaction()) {
-
         $pdo->rollBack();
-
     }
-
-    error_log($e->getMessage());
-
-    attributeError(
-        'Unable to create attribute. Please try again.'
-    );
-
+    if ($e instanceof InvalidArgumentException) {
+        $message = $e->getMessage();
+    } elseif ($e instanceof PDOException && (int) ($e->errorInfo[1] ?? 0) === 1062) {
+        $message = 'The attribute code or an option value is already in use.';
+    } else {
+        error_log($e->getMessage());
+        $message = 'Unable to save attribute. Please try again.';
+    }
+    catalogReturn($formPage, 'error', $message);
 }

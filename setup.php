@@ -9,7 +9,7 @@ if (!$cli && !localAdminSetupAvailable()) {
 }
 
 if ($cli && $argc !== 2) {
-    fwrite(STDERR, "Usage: php setup.php email@example.com (password via standard input)\n");
+    fwrite(STDERR, "Usage: php setup.php --check | php setup.php email@example.com (password via standard input)\n");
     exit(1);
 }
 
@@ -19,6 +19,11 @@ if (!$cli) {
 }
 
 require_once __DIR__ . '/includes/db.php';
+
+if ($cli && $argv[1] === '--check') {
+    require_once __DIR__ . '/includes/db-check.php';
+    exit(nivisCheckDatabase($pdo, $dbEnvironment));
+}
 
 $email = '';
 $error = '';

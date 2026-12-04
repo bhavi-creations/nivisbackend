@@ -32,6 +32,9 @@ function headerEscape($value) {
         <script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
     <?php endif; ?>
     <link rel="stylesheet" href="assets/style.css">
+    <?php if (!empty($loadStorePricing)): ?>
+        <script defer src="assets/store-pricing.js"></script>
+    <?php endif; ?>
     <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script defer src="assets/admin-layout.js"></script>
 </head>

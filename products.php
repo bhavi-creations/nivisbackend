@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 
 require_once 'includes/db.php';
+require_once __DIR__ . '/includes/store-pricing.php';
 
 // Expected database connection: $pdo (PDO)
 
@@ -66,7 +67,7 @@ $whereSQL = ' WHERE ' . implode(' AND ', $where);
 
 $allowedSorts = [
     'name'   => 'p.product_name',
-    'price'  => 'p.price',
+    'price'  => 'ROUND(p.price * (100 - p.discount_percent) / 100, 2)',
     'stock'  => 'p.quantity',
     'status' => 'p.status',
     'latest' => 'p.id'
@@ -584,9 +585,10 @@ require __DIR__ . '/header.php';
 
                                 $productId = (int) $product['id'];
 
-                                $mrp = (float) $product['price'];
+                                $mrp = storePaise($product['price']);
+                                $discount = storePaise($product['discount_percent']);
 
-                                $sellingPrice = round($mrp * 0.90, 2);
+                                $sellingPrice = productSellingPrice($mrp, $discount);
 
                                 $stock = (int) $product['quantity'];
 
@@ -635,7 +637,7 @@ require __DIR__ . '/header.php';
 
                                     <td>
 
-                                        <a href="view-product.php?id=<?= $productId; ?>"
+                                        <a href="view-record.php?type=product&amp;id=<?= $productId; ?>"
                                            class="product-page-product-name">
 
                                             <?= productPageEscape($product['product_name']); ?>
@@ -656,27 +658,14 @@ require __DIR__ . '/header.php';
                                     <td>
 
                                         <div class="product-page-price">
-
-                                            <del>
-
-                                                ₹<?= number_format($mrp, 2); ?>
-
-                                            </del>
-
-                                            <strong>
-
-                                                ₹<?= number_format($sellingPrice, 2); ?>
-
-                                            </strong>
-
-                                            <span class="product-page-discount">
-
-                                                10% OFF
-
-                                            </span>
-
+                                            <?php if ($sellingPrice < $mrp): ?>
+                                                <del><?= storeMoney($mrp); ?></del>
+                                            <?php endif; ?>
+                                            <strong><?= storeMoney($sellingPrice); ?></strong>
+                                            <?php if ($sellingPrice < $mrp): ?>
+                                                <span class="product-page-discount"><?= storePercent($discount); ?> OFF</span>
+                                            <?php endif; ?>
                                         </div>
-
                                     </td>
 
 
@@ -775,7 +764,7 @@ require __DIR__ . '/header.php';
 
                                             <!-- View -->
 
-                                            <a href="view-product.php?id=<?= $productId; ?>"
+                                            <a href="view-record.php?type=product&amp;id=<?= $productId; ?>"
                                                class="product-page-action-btn view"
                                                title="View Product"
                                                aria-label="View Product">
@@ -787,7 +776,7 @@ require __DIR__ . '/header.php';
 
                                             <!-- Edit -->
 
-                                            <a href="edit-product.php?id=<?= $productId; ?>"
+                                            <a href="edit-record.php?type=product&amp;id=<?= $productId; ?>"
                                                class="product-page-action-btn edit"
                                                title="Edit Product"
                                                aria-label="Edit Product">

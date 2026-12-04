@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/store-pricing.php';
 
 $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
 
@@ -16,6 +17,7 @@ $newProductAttributeGroups = $pdo->query(
     'SELECT id, group_name FROM attribute_groups ORDER BY group_name'
 )->fetchAll(PDO::FETCH_KEY_PAIR);
 
+$loadStorePricing = true;
 require __DIR__ . '/header.php';
 ?>
 
@@ -130,6 +132,7 @@ require __DIR__ . '/header.php';
                                            id="newProductPrice"
                                            class="form-control"
                                            min="0"
+                                           max="9999999999.99"
                                            step="0.01"
                                            placeholder="0.00"
                                            required>
@@ -140,45 +143,19 @@ require __DIR__ . '/header.php';
 
                             </div>
 
-                            <!-- Automatic Discount -->
+                            <div class="col-md-6">
+                                <label for="newProductDiscount" class="form-label">Discount (%)</label>
+                                <div class="input-group">
+                                    <input type="number" name="discount_percent" id="newProductDiscount" class="form-control"
+                                           min="0" max="100" step="0.01" value="<?= NIVIS_DEFAULT_PRODUCT_DISCOUNT ?>" required>
+                                    <span class="input-group-text">%</span>
+                                </div>
+                            </div>
 
                             <div class="col-12">
-
-                                <div class="new-product-discount">
-
-                                    <div>
-
-                                        <span class="new-product-discount-label">
-                                            Default Discount
-                                        </span>
-
-                                        <strong>10% OFF</strong>
-
-                                    </div>
-
-                                    <div class="text-end">
-
-                                        <span class="new-product-discount-label">
-                                            Final Selling Price
-                                        </span>
-
-                                        <div class="d-flex align-items-center gap-2">
-
-                                            <del id="newProductOriginalPrice">
-                                                ₹0.00
-                                            </del>
-
-                                            <strong id="newProductSellingPrice">
-                                                ₹0.00
-                                            </strong>
-
-                                        </div>
-
-                                    </div>
-
-                                </div>
-
+                                <?php require __DIR__ . '/includes/product-price-preview.php'; ?>
                             </div>
+
 
                             <!-- Category -->
 
@@ -851,54 +828,6 @@ require __DIR__ . '/header.php';
     const form = document.getElementById('newProductForm');
 
     if (!form) return;
-
-    /* =========================================
-       PRODUCT PRICE & AUTOMATIC 10% DISCOUNT
-    ========================================= */
-
-    const priceInput = document.getElementById(
-        'newProductPrice'
-    );
-
-    const originalPrice = document.getElementById(
-        'newProductOriginalPrice'
-    );
-
-    const sellingPrice = document.getElementById(
-        'newProductSellingPrice'
-    );
-
-    const currency = new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency: 'INR'
-    });
-
-    function calculateSellingPrice() {
-
-        const price = Math.max(
-            0,
-            Number(priceInput.value) || 0
-        );
-
-        const discount = 10;
-
-        const finalPrice = price - (
-            price * discount / 100
-        );
-
-        originalPrice.textContent = currency.format(price);
-
-        sellingPrice.textContent = currency.format(finalPrice);
-
-    }
-
-    priceInput.addEventListener(
-        'input',
-        calculateSellingPrice
-    );
-
-    calculateSellingPrice();
-
 
     /* =========================================
        RICH TEXT DESCRIPTION EDITOR

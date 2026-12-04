@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/includes/admin-auth.php';
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/store-pricing.php';
 
 
 /* HTML ESCAPE */
@@ -299,6 +300,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $freeShippingMinimum =
                 settingAmount('free_shipping_minimum');
+            $showRegularShipping = isset($_POST['show_regular_shipping_charge'])
+                ? (int) (settingText('show_regular_shipping_charge') === '1')
+                : null;
 
 
             $stmt = $pdo->prepare("
@@ -311,7 +315,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     free_shipping_enabled = ?,
 
-                    free_shipping_minimum = ?
+                    free_shipping_minimum = ?,
+
+                    show_regular_shipping_charge = COALESCE(?, show_regular_shipping_charge)
 
                 WHERE id = 1
 
@@ -325,7 +331,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $freeShipping,
 
-                $freeShippingMinimum
+                $freeShippingMinimum,
+                $showRegularShipping
 
             ]);
 
@@ -420,6 +427,19 @@ $settings = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$settings) {
     exit('Store settings have not been initialized.');
+}
+
+if ($activeTab === 'shipping') {
+    $loadStorePricing = true;
+    $previewSubtotal = 150000;
+    $shippingRegular = storePaise($settings['shipping_charge']);
+    $shippingShowRegular = (bool) $settings['show_regular_shipping_charge'];
+    $shippingPayable = storeShippingPrice(
+        $previewSubtotal,
+        $shippingRegular,
+        storePaise($settings['free_shipping_minimum']),
+        (bool) $settings['free_shipping_enabled']
+    );
 }
 
 
@@ -1244,48 +1264,39 @@ require __DIR__ . '/header.php';
                                 </div>
 
 
-                                <!-- SHIPPING PREVIEW -->
-
-                                <div class="setting-section-preview">
-
-                                    <h6>
-
-                                        Shipping Calculation Preview
-
-                                    </h6>
-
-                                    <div class="setting-section-preview-row">
-
-                                        <span>Cart Subtotal</span>
-
-                                        <strong>₹600.00</strong>
-
-                                    </div>
-
-                                    <div class="setting-section-preview-row">
-
-                                        <span>Shipping Charge</span>
-
-                                        <div id="settingShippingPreview"></div>
-
-                                    </div>
-
-                                    <div class="setting-section-preview-total">
-
-                                        <span>Order Total</span>
-
-                                        <strong id="settingTotalPreview">
-
-                                            ₹600.00
-
-                                        </strong>
-
-                                    </div>
-
+                                <div class="form-check form-switch mt-4">
+                                    <input type="hidden" name="show_regular_shipping_charge" value="0">
+                                    <input type="checkbox" class="form-check-input" name="show_regular_shipping_charge"
+                                           id="settingShowRegularShipping" value="1" <?= $shippingShowRegular ? 'checked' : '' ?>>
+                                    <label class="form-check-label" for="settingShowRegularShipping">
+                                        Show the crossed-out shipping charge when delivery is free
+                                    </label>
                                 </div>
 
+                                <div class="setting-section-preview" data-shipping-preview>
+                                    <h6>Shipping Preview</h6>
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-sm-6">
+                                            <label for="settingPreviewSubtotal" class="form-label">Example subtotal after discounts</label>
+                                            <input class="form-control" type="number" id="settingPreviewSubtotal"
+                                                   min="0" max="9999999999.99" step="0.01" value="1500">
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label for="settingPreviewQuote" class="form-label">Example Shiprocket quote</label>
+                                            <input class="form-control" type="number" id="settingPreviewQuote"
+                                                   min="0" max="9999999999.99" step="0.01" placeholder="Uses default charge">
+                                        </div>
+                                    </div>
+                                    <div class="setting-section-preview-row">
+                                        <span>Shipping Charge</span>
+                                        <?php require __DIR__ . '/includes/shipping-price.php'; ?>
+                                    </div>
+                                    <div class="setting-section-preview-total">
+                                        <span>Total with Shipping</span>
+                                        <strong id="settingTotalPreview"><?= storeMoney($previewSubtotal + $shippingPayable) ?></strong>
+                                    </div>
+                                </div>
                             </div>
-
                         </div>
 
 
@@ -1442,143 +1453,6 @@ require __DIR__ . '/header.php';
 
 </section>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
 
-    const section = document.querySelector('.setting-section');
-
-    if (!section) return;
-
-
-    const shippingCharge = section.querySelector(
-        '#settingShippingCharge'
-    );
-
-    const shippingMinimum = section.querySelector(
-        '#settingShippingMinimum'
-    );
-
-    const freeShipping = section.querySelector(
-        '#settingFreeShipping'
-    );
-
-    const shippingPreview = section.querySelector(
-        '#settingShippingPreview'
-    );
-
-    const totalPreview = section.querySelector(
-        '#settingTotalPreview'
-    );
-
-
-    if (
-        !shippingCharge ||
-        !shippingMinimum ||
-        !freeShipping ||
-        !shippingPreview ||
-        !totalPreview
-    ) return;
-
-
-    function formatCurrency(amount) {
-
-        return new Intl.NumberFormat('en-IN', {
-
-            style: 'currency',
-
-            currency: 'INR'
-
-        }).format(amount);
-
-    }
-
-
-    function updateShippingPreview() {
-
-        const cartSubtotal = 600;
-
-        const charge = Math.max(
-            0,
-            Number(shippingCharge.value) || 0
-        );
-
-        const minimum = Math.max(
-            0,
-            Number(shippingMinimum.value) || 0
-        );
-
-        const isFreeShipping =
-            freeShipping.checked &&
-            cartSubtotal > minimum;
-
-        const finalShipping =
-            isFreeShipping ? 0 : charge;
-
-        shippingPreview.replaceChildren();
-
-
-        if (isFreeShipping) {
-
-            const oldPrice =
-                document.createElement('del');
-
-            oldPrice.textContent =
-                formatCurrency(charge);
-
-            const newPrice =
-                document.createElement('strong');
-
-            newPrice.className =
-                'setting-section-free';
-
-            newPrice.textContent =
-                formatCurrency(0);
-
-            shippingPreview.append(
-                oldPrice,
-                newPrice
-            );
-
-        } else {
-
-            const price =
-                document.createElement('strong');
-
-            price.textContent =
-                formatCurrency(charge);
-
-            shippingPreview.append(price);
-
-        }
-
-
-        totalPreview.textContent =
-            formatCurrency(
-                cartSubtotal + finalShipping
-            );
-
-    }
-
-
-    shippingCharge.addEventListener(
-        'input',
-        updateShippingPreview
-    );
-
-    shippingMinimum.addEventListener(
-        'input',
-        updateShippingPreview
-    );
-
-    freeShipping.addEventListener(
-        'change',
-        updateShippingPreview
-    );
-
-
-    updateShippingPreview();
-
-});
-</script>
 
 <?php require __DIR__ . '/footer.php'; ?>

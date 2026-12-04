@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS products (
     product_name VARCHAR(255) NOT NULL,
     sku VARCHAR(120) NOT NULL UNIQUE,
     price DECIMAL(12,2) NOT NULL,
+    discount_percent DECIMAL(5,2) NOT NULL DEFAULT 10.00,
     category_id BIGINT UNSIGNED NOT NULL,
     tax_class_id INT UNSIGNED NOT NULL,
     description MEDIUMTEXT,
@@ -662,6 +663,8 @@ CREATE TABLE IF NOT EXISTS store_settings (
 
     free_shipping_minimum DECIMAL(10,2) DEFAULT 500.00,
 
+    show_regular_shipping_charge TINYINT(1) NOT NULL DEFAULT 1,
+
     tax_enabled TINYINT(1) DEFAULT 0,
 
     tax_rate DECIMAL(5,2) DEFAULT 0.00,
@@ -673,6 +676,28 @@ CREATE TABLE IF NOT EXISTS store_settings (
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Add these columns when importing into an existing NIVIS admin database.
+SET @nivis_product_discount_ddl = IF(
+    EXISTS(SELECT 1 FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'discount_percent'),
+    'SELECT 1 WHERE 1 = 0',
+    'ALTER TABLE products ADD COLUMN discount_percent DECIMAL(5,2) NOT NULL DEFAULT 10.00 AFTER price'
+);
+PREPARE nivis_product_discount FROM @nivis_product_discount_ddl;
+EXECUTE nivis_product_discount;
+DEALLOCATE PREPARE nivis_product_discount;
+
+SET @nivis_shipping_display_ddl = IF(
+    EXISTS(SELECT 1 FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'store_settings' AND COLUMN_NAME = 'show_regular_shipping_charge'),
+    'SELECT 1 WHERE 1 = 0',
+    'ALTER TABLE store_settings ADD COLUMN show_regular_shipping_charge TINYINT(1) NOT NULL DEFAULT 1 AFTER free_shipping_minimum'
+);
+PREPARE nivis_shipping_display FROM @nivis_shipping_display_ddl;
+EXECUTE nivis_shipping_display;
+DEALLOCATE PREPARE nivis_shipping_display;
 
 
 INSERT IGNORE INTO store_settings (

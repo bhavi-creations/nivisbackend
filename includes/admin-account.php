@@ -1,10 +1,12 @@
 <?php
 
+require_once __DIR__ . '/runtime-config.php';
+
 function localAdminSetupAvailable(): bool
 {
-    return getenv('NIVIS_LOCAL_ADMIN_SETUP') !== '0'
-        && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
-        && preg_match('/^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?$/iD', $_SERVER['HTTP_HOST'] ?? '') === 1;
+    return nivisAppEnvironment() === 'local'
+        && getenv('NIVIS_LOCAL_ADMIN_SETUP') !== '0'
+        && nivisIsLocalRequest();
 }
 
 function adminAccountExists(PDO $pdo): bool

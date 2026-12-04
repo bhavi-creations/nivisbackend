@@ -568,7 +568,7 @@ require __DIR__ . '/header.php';
 
                                     <td>
 
-                                        <a href="view-order.php?id=<?= (int)$item['id']; ?>"
+                                        <a href="view-record.php?type=order&amp;id=<?= (int)$item['id']; ?>"
                                            class="order-number">
 
                                             #<?= orderEscape(
@@ -667,7 +667,7 @@ require __DIR__ . '/header.php';
 
                                         <div class="order-actions">
 
-                                            <a href="view-order.php?id=<?= (int)$item['id']; ?>"
+                                            <a href="view-record.php?type=order&amp;id=<?= (int)$item['id']; ?>"
                                                class="order-view-btn"
                                                title="View Order"
                                                aria-label="View order">

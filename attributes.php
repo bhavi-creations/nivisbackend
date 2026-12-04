@@ -536,7 +536,7 @@ require __DIR__ . '/header.php';
 
                                         <div class="attributes-actions">
 
-                                            <a href="view-attribute.php?id=<?= (int)$attribute['id']; ?>"
+                                            <a href="view-record.php?type=attribute&amp;id=<?= (int)$attribute['id']; ?>"
                                                class="attributes-view"
                                                title="View Attribute"
                                                aria-label="View attribute">
@@ -545,7 +545,7 @@ require __DIR__ . '/header.php';
 
                                             </a>
 
-                                            <a href="edit-attribute.php?id=<?= (int)$attribute['id']; ?>"
+                                            <a href="edit-record.php?type=attribute&amp;id=<?= (int)$attribute['id']; ?>"
                                                class="attributes-edit"
                                                title="Edit Attribute"
                                                aria-label="Edit attribute">

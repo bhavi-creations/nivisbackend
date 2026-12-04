@@ -1,10 +1,13 @@
 <?php
 
+require_once __DIR__ . '/runtime-config.php';
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     $sessionStarted = @session_start([
         'use_strict_mode' => true,
         'cookie_httponly' => true,
-        'cookie_secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'cookie_secure' => nivisAppEnvironment() === 'production'
+            || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
         'cookie_samesite' => 'Lax',
     ]);
 

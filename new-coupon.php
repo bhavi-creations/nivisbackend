@@ -7,10 +7,15 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/store-pricing.php';
 
 $newCouponCustomerGroups = $pdo->query(
     'SELECT id, group_name FROM customer_groups ORDER BY group_name'
 )->fetchAll(PDO::FETCH_KEY_PAIR);
+$couponShipping = $pdo->query(
+    'SELECT shipping_charge, free_shipping_enabled, free_shipping_minimum, show_regular_shipping_charge
+     FROM store_settings WHERE id = 1'
+)->fetch() ?: [];
 
 $newCouponDiscountTypes = [
     'fixed_order' => 'Fixed discount to entire order',
@@ -20,6 +25,7 @@ $newCouponDiscountTypes = [
     'buy_x_get_y' => 'Buy X Get Y'
 ];
 
+$loadStorePricing = true;
 require __DIR__ . '/header.php';
 ?>
 
@@ -493,7 +499,7 @@ require __DIR__ . '/header.php';
 
                             <div class="new-coupon-help">
                                 Minimum cart subtotal after
-                                the default product discount.
+                                product discounts.
                             </div>
 
                         </div>
@@ -788,12 +794,9 @@ require __DIR__ . '/header.php';
 
                         </div>
 
-                        <div class="new-coupon-help">
-
-                            Coupon discount is calculated
-                            after the default 10% product discount.
-
-                        </div>
+                        <label for="newCouponPreviewProductDiscount" class="form-label mt-3">Example Product Discount (%)</label>
+                        <input type="number" id="newCouponPreviewProductDiscount" class="form-control"
+                               min="0" max="100" step="0.01" value="<?= NIVIS_DEFAULT_PRODUCT_DISCOUNT ?>">
 
                     </div>
 
@@ -814,7 +817,7 @@ require __DIR__ . '/header.php';
 
                             <div class="new-coupon-preview-row">
 
-                                <span>Default Product Discount (10%)</span>
+                                <span>Product Discount</span>
 
                                 <strong id="newCouponPreviewDefaultDiscount">
                                     - ₹100.00
@@ -846,9 +849,14 @@ require __DIR__ . '/header.php';
 
                                 <span>Shipping</span>
 
-                                <strong id="newCouponPreviewShipping">
-                                    Calculated at checkout
-                                </strong>
+                                <div id="newCouponShippingRules" class="shipping-price"
+                                     data-regular="<?= storePaise($couponShipping['shipping_charge'] ?? 0) ?>"
+                                     data-free="<?= (int) ($couponShipping['free_shipping_enabled'] ?? false) ?>"
+                                     data-minimum="<?= storePaise($couponShipping['free_shipping_minimum'] ?? 0) ?>"
+                                     data-show-regular="<?= (int) ($couponShipping['show_regular_shipping_charge'] ?? true) ?>">
+                                    <del id="newCouponPreviewRegularShipping" hidden></del>
+                                    <strong id="newCouponPreviewShipping">Calculated at checkout</strong>
+                                </div>
 
                             </div>
 
@@ -1350,6 +1358,11 @@ require __DIR__ . '/header.php';
     ========================================= */
 
     const previewMRP = get('newCouponPreviewMRP');
+    const previewProductDiscount = get('newCouponPreviewProductDiscount');
+    const shippingRules = get('newCouponShippingRules').dataset;
+    const shippingOriginal = get('newCouponPreviewRegularShipping');
+    const shippingResult = get('newCouponPreviewShipping');
+    const pricing = window.NivisStorePricing;
 
     const freeShipping = get('newCouponFreeShipping');
 
@@ -1358,22 +1371,12 @@ require __DIR__ . '/header.php';
 
     function updateCouponPreview() {
 
-        const mrp = Math.max(
-            0,
-            Number(previewMRP.value) || 0
-        );
-
-        const discountAmount = Math.max(
-            0,
-            Number(amountInput.value) || 0
-        );
-
-        const defaultDiscount =
-            Math.round(mrp * 10) / 100;
-
-        const baseAmount =
-            Math.round((mrp - defaultDiscount) * 100) / 100;
-
+        const originalPaise = pricing.paise(previewMRP.value);
+        const sellingPaise = pricing.sellingPrice(originalPaise, pricing.paise(previewProductDiscount.value));
+        const mrp = originalPaise / 100;
+        const productDiscount = (originalPaise - sellingPaise) / 100;
+        const baseAmount = sellingPaise / 100;
+        const discountAmount = pricing.paise(amountInput.value) / 100;
         const type = getDiscountType();
 
         const minimumPurchase = Math.max(
@@ -1430,7 +1433,7 @@ require __DIR__ . '/header.php';
             currency.format(mrp);
 
         get('newCouponPreviewDefaultDiscount').textContent =
-            '- ' + currency.format(defaultDiscount);
+            '- ' + currency.format(productDiscount);
 
         get('newCouponPreviewBase').textContent =
             currency.format(baseAmount);
@@ -1446,33 +1449,14 @@ require __DIR__ . '/header.php';
                 : 'Not calculated';
 
 
-        // Shipping threshold evaluated on post-coupon subtotal.
-        // Final eligibility must be checked by the checkout backend.
-
-        if (!calculable) {
-
-            get('newCouponPreviewShipping').textContent =
-                'Calculated at checkout';
-
-        } else if (
-            freeShipping.checked &&
-            baseAmount >= minimumPurchase
-        ) {
-
-            get('newCouponPreviewShipping').textContent =
-                'Free if coupon is eligible';
-
-        } else if (finalAmount > 500) {
-
-            get('newCouponPreviewShipping').textContent =
-                'Free Shipping';
-
-        } else {
-
-            get('newCouponPreviewShipping').textContent =
-                'Calculated at checkout';
-
-        }
+        const regularShipping = Number(shippingRules.regular);
+        const freeByAmount = shippingRules.free === '1' && Math.round(finalAmount * 100) > Number(shippingRules.minimum);
+        const freeByCoupon = freeShipping.checked && baseAmount >= minimumPurchase;
+        const showFreeShipping = calculable && (freeByAmount || freeByCoupon);
+        shippingOriginal.hidden = !showFreeShipping || shippingRules.showRegular !== '1' || regularShipping <= 0;
+        shippingOriginal.textContent = pricing.format(regularShipping);
+        shippingResult.classList.toggle('shipping-price-free', showFreeShipping);
+        shippingResult.textContent = showFreeShipping ? pricing.format(0) : 'Calculated at checkout';
 
         get('newCouponPreviewMessage').textContent =
             message ||
@@ -1483,6 +1467,7 @@ require __DIR__ . '/header.php';
 
     [
         previewMRP,
+        previewProductDiscount,
         amountInput,
         minimumAmount
     ].forEach(function (input) {

@@ -678,7 +678,7 @@ require __DIR__ . '/header.php';
 
                                             </div>
 
-                                            <a href="view-category.php?id=<?= $categoryId; ?>"
+                                            <a href="view-record.php?type=category&amp;id=<?= $categoryId; ?>"
                                                class="categorie-section-name">
 
                                                 <?= categorieEscape($category['category_name']); ?>
@@ -757,7 +757,7 @@ require __DIR__ . '/header.php';
 
                                             <!-- VIEW -->
 
-                                            <a href="view-category.php?id=<?= $categoryId; ?>"
+                                            <a href="view-record.php?type=category&amp;id=<?= $categoryId; ?>"
                                                class="categorie-section-action-btn view"
                                                title="View Category"
                                                aria-label="View Category">
@@ -769,7 +769,7 @@ require __DIR__ . '/header.php';
 
                                             <!-- EDIT -->
 
-                                            <a href="edit-category.php?id=<?= $categoryId; ?>"
+                                            <a href="edit-record.php?type=category&amp;id=<?= $categoryId; ?>"
                                                class="categorie-section-action-btn edit"
                                                title="Edit Category"
                                                aria-label="Edit Category">

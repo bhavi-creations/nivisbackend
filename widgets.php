@@ -234,7 +234,7 @@ require __DIR__ . '/header.php';
 
             </div>
 
-            <a href="new-widget.php"
+            <a href="edit-record.php?type=widget"
                class="widget-section-primary-btn">
 
                 <i class="bi bi-plus-lg"></i>
@@ -600,7 +600,7 @@ require __DIR__ . '/header.php';
 
                                         <!-- EDIT -->
 
-                                        <a href="edit-widget.php?id=<?= (int) $widget['id']; ?>"
+                                        <a href="edit-record.php?type=widget&amp;id=<?= (int) $widget['id']; ?>"
                                            class="widget-section-action edit"
                                            title="Edit Widget">
 
@@ -649,7 +649,7 @@ require __DIR__ . '/header.php';
 
                                     </p>
 
-                                    <a href="new-widget.php"
+                                    <a href="edit-record.php?type=widget"
                                        class="widget-section-primary-btn">
 
                                         <i class="bi bi-plus-lg"></i>

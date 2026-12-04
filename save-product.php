@@ -13,6 +13,7 @@ requireCatalogPost();
 
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/admin-rich-text.php';
+require_once __DIR__ . '/includes/store-pricing.php';
 
 $uploadedPaths = [];
 $input = $_POST;
@@ -60,6 +61,15 @@ try {
         $pdo->rollBack();
         adminRecordNotFound('products.php');
     }
+    $discountPercent = catalogPostDecimal(
+        $input['discount_percent'] ?? $existingProduct['discount_percent'] ?? NIVIS_DEFAULT_PRODUCT_DISCOUNT,
+        'discount percentage',
+        3
+    );
+    if (storePaise($discountPercent) > 10000) {
+        throw new InvalidArgumentException('Enter a discount percentage between 0 and 100.');
+    }
+
     $references = [
         ['SELECT id FROM categories WHERE id = ? AND deleted_at IS NULL FOR UPDATE', $categoryId, 'category'],
         ['SELECT id FROM product_tax_classes WHERE id = ?', $taxClassId, 'tax class'],
@@ -77,21 +87,21 @@ try {
     }
 
     $productValues = [
-        $name, $sku, $price, $categoryId, $taxClassId, $description, $urlKey, $metaTitle,
+        $name, $sku, $price, $discountPercent, $categoryId, $taxClassId, $description, $urlKey, $metaTitle,
         $metaDescription, $status, $visibility, $manageStock, $stockStatus, $quantity,
         $noShipping, $weight, $attributeGroupId, $color === '' ? null : $color, $size === '' ? null : $size,
     ];
     if ($editId === null) {
         $stmt = $pdo->prepare('INSERT INTO products (
-            product_name, sku, price, category_id, tax_class_id, description, url_key, meta_title,
+            product_name, sku, price, discount_percent, category_id, tax_class_id, description, url_key, meta_title,
             meta_description, status, visibility, manage_stock, stock_status, quantity, no_shipping,
             weight, attribute_group_id, color, size
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute($productValues);
         $productId = $pdo->lastInsertId();
     } else {
         $stmt = $pdo->prepare('UPDATE products SET
-            product_name = ?, sku = ?, price = ?, category_id = ?, tax_class_id = ?, description = ?,
+            product_name = ?, sku = ?, price = ?, discount_percent = ?, category_id = ?, tax_class_id = ?, description = ?,
             url_key = ?, meta_title = ?, meta_description = ?, status = ?, visibility = ?, manage_stock = ?,
             stock_status = ?, quantity = ?, no_shipping = ?, weight = ?, attribute_group_id = ?, color = ?, size = ?
             WHERE id = ?');
@@ -103,6 +113,12 @@ try {
     $imageErrors = $files['error'] ?? [];
     if (!is_array($imageErrors) || count($imageErrors) > 10) {
         throw new InvalidArgumentException('Select up to 10 product images.');
+    }
+    if ($editId !== null && ($input['replace_images'] ?? null) === '1') {
+        if (array_diff($imageErrors, [UPLOAD_ERR_NO_FILE]) === []) {
+            throw new InvalidArgumentException('Select replacement images for the gallery.');
+        }
+        $pdo->prepare('DELETE FROM product_images WHERE product_id = ?')->execute([$productId]);
     }
 
     $directory = __DIR__ . '/uploads/products';

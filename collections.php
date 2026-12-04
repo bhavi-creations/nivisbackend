@@ -187,7 +187,7 @@ require __DIR__ . '/header.php';
 
             </div>
 
-            <a href="new-collection.php"
+            <a href="edit-record.php?type=collection"
                class="collection-secction-add">
 
                 <i class="bi bi-plus-lg"></i>
@@ -484,7 +484,7 @@ require __DIR__ . '/header.php';
 
                                         <!-- VIEW -->
 
-                                        <a href="view-collection.php?id=<?= (int)$collection['id']; ?>"
+                                        <a href="view-record.php?type=collection&amp;id=<?= (int)$collection['id']; ?>"
                                            class="collection-secction-view"
                                            title="View Collection"
                                            aria-label="View collection">
@@ -496,7 +496,7 @@ require __DIR__ . '/header.php';
 
                                         <!-- EDIT -->
 
-                                        <a href="edit-collection.php?id=<?= (int)$collection['id']; ?>"
+                                        <a href="edit-record.php?type=collection&amp;id=<?= (int)$collection['id']; ?>"
                                            class="collection-secction-edit"
                                            title="Edit Collection"
                                            aria-label="Edit collection">
@@ -565,7 +565,7 @@ require __DIR__ . '/header.php';
 
                                     <?php if ($search === ''): ?>
 
-                                        <a href="new-collection.php"
+                                        <a href="edit-record.php?type=collection"
                                            class="collection-secction-empty-btn">
 
                                             <i class="bi bi-plus-lg"></i>
