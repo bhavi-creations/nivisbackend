@@ -3,7 +3,7 @@ $previewOriginal = storePaise($previewProduct['price'] ?? 0);
 $previewPercent = storePaise($previewProduct['discount_percent'] ?? NIVIS_DEFAULT_PRODUCT_DISCOUNT);
 $previewSelling = productSellingPrice($previewOriginal, $previewPercent);
 ?>
-<div class="product-price-preview" data-product-price-preview aria-live="polite">
+<div class="product-price-preview" data-product-price-preview aria-live="polite"<?= empty($hideProductPricePreview) ? '' : ' hidden' ?>>
     <div>
         <span>Original price</span>
         <strong data-price-original><?= storeMoney($previewOriginal) ?></strong>

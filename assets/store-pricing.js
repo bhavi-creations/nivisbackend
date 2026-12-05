@@ -26,6 +26,7 @@
         const form = preview.closest('form');
         const originalInput = form.elements.namedItem('price');
         const discountInput = form.elements.namedItem('discount_percent');
+        const productSelect = form.querySelector('[data-price-product]');
         const originalDisplay = preview.querySelector('[data-price-original]');
         const discountDisplay = preview.querySelector('[data-price-discount]');
         const sellingDisplay = preview.querySelector('[data-price-selling]');
@@ -38,7 +39,17 @@
             sellingDisplay.textContent = format(selling);
         }
 
-        originalInput.addEventListener('input', update);
+        if (productSelect) {
+            productSelect.addEventListener('change', () => {
+                const selected = productSelect.selectedOptions[0];
+                originalInput.value = selected.dataset.price || '';
+                discountInput.value = selected.dataset.discount || '';
+                preview.hidden = !selected.value;
+                update();
+            });
+        } else {
+            originalInput.addEventListener('input', update);
+        }
         discountInput.addEventListener('input', update);
         update();
     });

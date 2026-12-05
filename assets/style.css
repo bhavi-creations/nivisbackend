@@ -2944,6 +2944,99 @@
 
 }
 
+/* Promotions */
+
+.coupons-page .coupons-page-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.coupons-page-filters .product-page-search {
+    flex: 1 1 220px;
+}
+
+.coupons-page-filters .form-select {
+    width: auto;
+}
+
+.coupons-page .coupons-page-table {
+    min-width: 690px;
+}
+
+.coupons-page-ticket {
+    display: grid;
+    place-items: center;
+    flex: 0 0 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #eaf6f5;
+    color: var(--admin-accent);
+    font-size: 16px;
+}
+
+.coupons-page-table strong {
+    overflow-wrap: anywhere;
+}
+
+.coupons-page .pagination .page-link.active {
+    background: var(--product-page-primary);
+    border-color: var(--product-page-primary);
+    color: #fff;
+}
+
+.coupons-page .pagination .page-link.disabled {
+    background: #f8fafc;
+    color: var(--admin-muted);
+}
+
+.coupons-page-modal-code {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: #eaf6f5;
+    color: var(--admin-accent);
+}
+
+.coupons-page-modal-code h3 {
+    margin: 0;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.coupons-page-detail-row {
+    display: grid;
+    grid-template-columns: minmax(105px, 1fr) 2fr;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--admin-border);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.coupons-page-detail-row span {
+    color: var(--admin-muted);
+}
+
+.discounts-page .product-page-card {
+    max-width: 760px;
+}
+
+@media (max-width: 575.98px) {
+    .coupons-page-filters .product-page-search {
+        flex-basis: 100%;
+    }
+
+    .coupons-page-filters .form-select {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+}
+
 /* cateories section stylings */
 
 .categorie-section {

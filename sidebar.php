@@ -8,7 +8,7 @@ if (!isset($adminPage)) {
 $sidebarMenus = [
     'Overview' => ['dashboard.php'],
     'Catalog' => ['products.php', 'categories.php', 'collections.php', 'attributes.php'],
-    'Sales' => ['orders.php', 'customers.php', 'coupons.php'],
+    'Sales' => ['orders.php', 'customers.php', 'coupons.php', 'discounts.php'],
     'Content' => ['pages.php', 'widgets.php'],
     'Store' => ['settings.php', 'extensions.php'],
     'Quick links' => ['new-product.php', 'new-coupon.php'],

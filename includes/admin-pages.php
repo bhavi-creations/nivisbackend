@@ -13,6 +13,7 @@ $adminPages = [
     'orders.php' => ['name' => 'Orders', 'section' => 'Sales', 'icon' => 'bi-bag-check', 'keywords' => 'purchase sales shipment'],
     'customers.php' => ['name' => 'Customers', 'section' => 'Sales', 'icon' => 'bi-people', 'keywords' => 'users buyers'],
     'coupons.php' => ['name' => 'Coupons', 'section' => 'Sales', 'icon' => 'bi-ticket-perforated', 'keywords' => 'discount offer promotion'],
+    'discounts.php' => ['name' => 'Discounts', 'section' => 'Sales', 'icon' => 'bi-percent', 'keywords' => 'product selling price offer promotion'],
     'pages.php' => ['name' => 'CMS Pages', 'section' => 'Content', 'icon' => 'bi-file-earmark-text', 'keywords' => 'cms website content'],
     'new-page.php' => ['name' => 'New Page', 'section' => 'Content', 'icon' => 'bi-file-earmark-plus', 'keywords' => 'add create cms page', 'parent' => 'pages.php'],
     'widgets.php' => ['name' => 'Widgets', 'section' => 'Content', 'icon' => 'bi-grid-3x3-gap', 'keywords' => 'banner slider slideshow'],

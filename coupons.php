@@ -191,7 +191,7 @@ function couponDate($date) {
 require __DIR__ . '/header.php';
 ?>
 
-<section class="coupon-secction">
+<section class="product-page coupons-page">
 
     <div class="container-fluid">
         <?php require __DIR__ . '/includes/catalog-flash.php'; ?>
@@ -199,24 +199,20 @@ require __DIR__ . '/header.php';
 
         <!-- PAGE HEADER -->
 
-        <div class="coupon-secction-header">
+        <div class="product-page-header flex-wrap">
 
             <div>
-
-                <span class="coupon-secction-breadcrumb">
-                    PROMOTION / COUPON MANAGEMENT
-                </span>
 
                 <h1>Coupons</h1>
 
                 <p>
-                    Manage your discounts and promotional campaigns.
+                    Manage promotional codes for your store.
                 </p>
 
             </div>
 
             <a href="new-coupon.php"
-               class="coupon-secction-add-btn">
+               class="product-page-primary-btn">
 
                 <i class="bi bi-plus-lg"></i>
 
@@ -253,7 +249,7 @@ require __DIR__ . '/header.php';
                     'label' => 'Total Redemptions',
                     'value' => $stats['total_used'],
                     'icon' => 'bi-bag-check',
-                    'color' => 'teal'
+                    'color' => 'gray'
                 ]
 
             ];
@@ -264,10 +260,9 @@ require __DIR__ . '/header.php';
 
                 <div class="col-12 col-md-4">
 
-                    <div class="coupon-secction-stat-card">
+                    <div class="product-page-stat-card d-flex align-items-center gap-3">
 
-                        <div class="coupon-secction-stat-icon
-                            coupon-secction-icon-<?= $card['color']; ?>">
+                        <div class="product-page-stat-icon mb-0 <?= $card['color']; ?>">
 
                             <i class="bi <?= $card['icon']; ?>"></i>
 
@@ -275,7 +270,7 @@ require __DIR__ . '/header.php';
 
                         <div>
 
-                            <p><?= $card['label']; ?></p>
+                            <p class="product-page-stat-label mb-1"><?= $card['label']; ?></p>
 
                             <h2>
                                 <?= number_format(
@@ -296,24 +291,20 @@ require __DIR__ . '/header.php';
 
         <!-- MAIN CARD -->
 
-        <div class="coupon-secction-card">
+        <div class="product-page-card">
 
 
             <!-- CARD HEADER -->
 
-            <div class="coupon-secction-card-header">
+            <div class="product-page-card-header">
 
                 <div>
 
-                    <h2>All Coupons</h2>
-
-                    <p>
-                        View and manage your promotional coupons.
-                    </p>
+                    <h2 class="mb-0">All Coupons</h2>
 
                 </div>
 
-                <span class="coupon-secction-records">
+                <span class="product-page-count">
 
                     <?= number_format($totalRecords); ?>
 
@@ -334,12 +325,12 @@ require __DIR__ . '/header.php';
                        name="limit"
                        value="<?= $limit; ?>">
 
-                <div class="coupon-secction-filters">
+                <div class="product-page-filter coupons-page-filters">
 
 
                     <!-- SEARCH -->
 
-                    <div class="coupon-secction-search">
+                    <div class="product-page-search">
 
                         <i class="bi bi-search"></i>
 
@@ -358,7 +349,7 @@ require __DIR__ . '/header.php';
                     <select name="status"
                             id="couponStatusFilter"
                             aria-label="Coupon status"
-                            class="form-select coupon-secction-select">
+                            class="form-select">
 
                         <option value="">All Status</option>
 
@@ -386,7 +377,7 @@ require __DIR__ . '/header.php';
                     <select name="free_shipping"
                             id="couponShippingFilter"
                             aria-label="Free shipping"
-                            class="form-select coupon-secction-select">
+                            class="form-select">
 
                         <option value="">Free Shipping?</option>
 
@@ -410,7 +401,7 @@ require __DIR__ . '/header.php';
 
 
                     <button type="submit"
-                            class="coupon-secction-filter-btn">
+                            class="product-page-primary-btn">
 
                         <i class="bi bi-funnel"></i>
 
@@ -420,7 +411,7 @@ require __DIR__ . '/header.php';
 
 
                     <a href="coupons.php"
-                       class="coupon-secction-clear">
+                       class="product-page-clear-filter">
 
                         <i class="bi bi-arrow-counterclockwise"></i>
 
@@ -435,17 +426,17 @@ require __DIR__ . '/header.php';
 
             <!-- SELECTED RECORDS -->
 
-            <div class="coupon-secction-selected d-none"
+            <div class="product-page-selection d-none"
                  id="couponSelectedBar">
 
                 <i class="bi bi-check2-square"></i>
 
-                <span id="couponSelectedCount">
+                <span class="me-auto" id="couponSelectedCount" aria-live="polite">
                     0 coupons selected
                 </span>
 
                 <button type="button"
-                        id="couponClearSelection">
+                        id="couponClearSelection" class="product-page-clear-filter">
 
                     Clear Selection
 
@@ -458,13 +449,13 @@ require __DIR__ . '/header.php';
 
             <div class="table-responsive">
 
-                <table class="table coupon-secction-table align-middle">
+                <table class="table product-page-table coupons-page-table">
 
                     <thead>
 
                         <tr>
 
-                            <th>
+                            <th class="product-page-checkbox-column">
 
                                 <input type="checkbox"
                                        class="form-check-input"
@@ -504,7 +495,7 @@ require __DIR__ . '/header.php';
                                     <td>
 
                                         <input type="checkbox"
-                                               class="form-check-input coupon-secction-checkbox"
+                                               class="form-check-input" data-coupon-checkbox
                                                aria-label="Select coupon"
                                                value="<?= (int)$coupon['id']; ?>">
 
@@ -515,9 +506,9 @@ require __DIR__ . '/header.php';
 
                                     <td>
 
-                                        <div class="coupon-secction-code">
+                                        <div class="d-flex align-items-center gap-2">
 
-                                            <div class="coupon-secction-ticket">
+                                            <div class="coupons-page-ticket" aria-hidden="true">
 
                                                 <i class="bi bi-ticket-perforated"></i>
 
@@ -535,7 +526,7 @@ require __DIR__ . '/header.php';
 
                                                 <?php if ((int)$coupon['free_shipping'] === 1): ?>
 
-                                                    <small class="coupon-secction-shipping">
+                                                    <small class="d-block text-secondary">
 
                                                         <i class="bi bi-truck"></i>
 
@@ -580,9 +571,9 @@ require __DIR__ . '/header.php';
 
                                         <?php if ((int) $coupon['status'] === 1): ?>
 
-                                            <span class="coupon-secction-status coupon-secction-active">
+                                            <span class="product-page-status active">
 
-                                                <span class="coupon-secction-dot"></span>
+                                                <span aria-hidden="true"></span>
 
                                                 Active
 
@@ -590,9 +581,9 @@ require __DIR__ . '/header.php';
 
                                         <?php else: ?>
 
-                                            <span class="coupon-secction-status coupon-secction-inactive">
+                                            <span class="product-page-status disabled">
 
-                                                <span class="coupon-secction-dot"></span>
+                                                <span aria-hidden="true"></span>
 
                                                 Inactive
 
@@ -607,7 +598,7 @@ require __DIR__ . '/header.php';
 
                                     <td>
 
-                                        <span class="coupon-secction-used">
+                                        <span class="fw-semibold">
 
                                             <?= number_format(
                                                 (int)$coupon['used_times']
@@ -622,13 +613,13 @@ require __DIR__ . '/header.php';
 
                                     <td>
 
-                                        <div class="coupon-secction-actions">
+                                        <div class="product-page-actions justify-content-center">
 
 
                                             <!-- VIEW -->
 
                                             <button type="button"
-                                                    class="coupon-secction-action coupon-secction-view"
+                                                    class="product-page-action-btn view"
                                                     title="View Coupon"
                                                     aria-label="View coupon"
                                                     data-bs-toggle="modal"
@@ -648,7 +639,7 @@ require __DIR__ . '/header.php';
                                             <!-- EDIT -->
 
                                             <a href="edit-record.php?type=coupon&amp;id=<?= (int)$coupon['id']; ?>"
-                                               class="coupon-secction-action coupon-secction-edit"
+                                               class="product-page-action-btn edit"
                                                title="Edit Coupon"
                                                aria-label="Edit coupon">
 
@@ -660,7 +651,7 @@ require __DIR__ . '/header.php';
                                             <!-- COPY CODE -->
 
                                             <button type="button"
-                                                    class="coupon-secction-action coupon-secction-copy"
+                                                    class="product-page-action-btn view" data-copy-coupon
                                                     title="Copy Coupon Code"
                                                     aria-label="Copy coupon code"
                                                     data-code="<?= couponEscape(
@@ -685,9 +676,9 @@ require __DIR__ . '/header.php';
 
                                 <td colspan="7">
 
-                                    <div class="coupon-secction-empty">
+                                    <div class="product-page-empty">
 
-                                        <div class="coupon-secction-empty-icon">
+                                        <div class="product-page-empty-icon">
 
                                             <i class="bi bi-ticket-perforated"></i>
 
@@ -700,7 +691,7 @@ require __DIR__ . '/header.php';
                                         </p>
 
                                         <a href="new-coupon.php"
-                                           class="coupon-secction-add-btn">
+                                           class="product-page-primary-btn">
 
                                             <i class="bi bi-plus-lg"></i>
 
@@ -725,13 +716,13 @@ require __DIR__ . '/header.php';
 
             <!-- PAGINATION -->
 
-            <div class="coupon-secction-pagination">
+            <div class="product-page-footer">
 
-                <div class="coupon-secction-pagination-left">
+                <div class="product-page-pagination-info">
 
                     <form method="GET"
                           action="coupons.php"
-                          class="coupon-secction-limit-form">
+                          class="d-flex align-items-center gap-2">
 
                         <input type="hidden"
                                name="search"
@@ -767,7 +758,7 @@ require __DIR__ . '/header.php';
 
                     </form>
 
-                    <span class="coupon-secction-pagination-info">
+                    <span class="product-page-showing">
 
                         Showing
 
@@ -784,14 +775,14 @@ require __DIR__ . '/header.php';
                 </div>
 
 
-                <div class="coupon-secction-pagination-right">
+                <div class="pagination" role="navigation" aria-label="Coupon pages">
 
                     <?php if ($page > 1): ?>
 
                         <a href="<?= couponEscape(
                             couponPageUrl($page - 1)
                         ); ?>"
-                           class="coupon-secction-page-btn">
+                           class="page-link">
 
                             <i class="bi bi-chevron-left"></i>
 
@@ -801,7 +792,7 @@ require __DIR__ . '/header.php';
 
                     <?php else: ?>
 
-                        <span class="coupon-secction-page-btn disabled">
+                        <span class="page-link disabled" aria-disabled="true">
 
                             <i class="bi bi-chevron-left"></i>
 
@@ -812,7 +803,7 @@ require __DIR__ . '/header.php';
                     <?php endif; ?>
 
 
-                    <span class="coupon-secction-current-page">
+                    <span class="page-link active" aria-current="page">
 
                         <?= $page; ?>
 
@@ -824,7 +815,7 @@ require __DIR__ . '/header.php';
                         <a href="<?= couponEscape(
                             couponPageUrl($page + 1)
                         ); ?>"
-                           class="coupon-secction-page-btn">
+                           class="page-link">
 
                             Next
 
@@ -834,7 +825,7 @@ require __DIR__ . '/header.php';
 
                     <?php else: ?>
 
-                        <span class="coupon-secction-page-btn disabled">
+                        <span class="page-link disabled" aria-disabled="true">
 
                             Next
 
@@ -884,7 +875,7 @@ require __DIR__ . '/header.php';
 
                 <div class="modal-body">
 
-                    <div class="coupon-secction-modal-code">
+                    <div class="coupons-page-modal-code">
 
                         <i class="bi bi-ticket-perforated"></i>
 
@@ -918,7 +909,7 @@ require __DIR__ . '/header.php';
 
                     <?php foreach ($detailFields as $label => $id): ?>
 
-                        <div class="coupon-secction-detail-row">
+                        <div class="coupons-page-detail-row">
 
                             <span><?= $label; ?></span>
 
@@ -953,7 +944,7 @@ require __DIR__ . '/header.php';
 <script>
     document.addEventListener('DOMContentLoaded', function () {
 
-    const section = document.querySelector('.coupon-secction');
+    const section = document.querySelector('.coupons-page');
 
     if (!section) return;
 
@@ -1002,7 +993,7 @@ require __DIR__ . '/header.php';
 
     const checkboxes = Array.from(
 
-        section.querySelectorAll('.coupon-secction-checkbox')
+        section.querySelectorAll('[data-coupon-checkbox]')
 
     );
 
@@ -1020,6 +1011,10 @@ require __DIR__ . '/header.php';
             checkbox => checkbox.checked
 
         );
+
+        checkboxes.forEach(checkbox => {
+            checkbox.closest('tr').classList.toggle('is-selected', checkbox.checked);
+        });
 
         if (selectAll) {
 
@@ -1091,7 +1086,7 @@ require __DIR__ . '/header.php';
 
     /* COPY COUPON CODE */
 
-    section.querySelectorAll('.coupon-secction-copy')
+    section.querySelectorAll('[data-copy-coupon]')
 
         .forEach(function (button) {
 
