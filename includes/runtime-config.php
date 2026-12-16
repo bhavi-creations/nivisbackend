@@ -1,11 +1,18 @@
 <?php
 
 const NIVIS_PRODUCTION_CONFIG = __DIR__ . '/../config.production.php';
+const NIVIS_LOCAL_CONFIG = __DIR__ . '/../config.local.php';
 
 function nivisPrivateDatabaseFile(): ?string
 {
     $path = getenv('NIVIS_DB_CONFIG_FILE');
     return is_string($path) && $path !== '' ? $path : null;
+}
+
+function nivisDatabaseConfigPath(string $environment): string
+{
+    return nivisPrivateDatabaseFile()
+        ?? ($environment === 'local' && is_file(NIVIS_LOCAL_CONFIG) ? NIVIS_LOCAL_CONFIG : NIVIS_PRODUCTION_CONFIG);
 }
 
 function nivisIsLocalRequest(): bool

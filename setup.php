@@ -19,7 +19,7 @@ if (!$cli) {
 }
 
 if ($cli && $argv[1] === '--check') {
-    $configPath = nivisPrivateDatabaseFile() ?? (__DIR__ . '/config.production.php');
+    $configPath = nivisDatabaseConfigPath(nivisAppEnvironment());
     $configStatus = !is_file($configPath) ? 'missing' : (is_readable($configPath) ? 'readable' : 'unreadable');
     echo "Private config file: $configPath ($configStatus)." . PHP_EOL;
     foreach (['NIVIS_DB_USER', 'NIVIS_DB_PASSWORD'] as $key) {

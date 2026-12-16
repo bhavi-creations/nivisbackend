@@ -1,4 +1,5 @@
 /.deploy/
 /config.production.php
+/config.local.php
 /dependencies/
 /uploads/

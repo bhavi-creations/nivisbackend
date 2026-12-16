@@ -28,6 +28,10 @@ Hosting environment variables can override private settings. The supported value
 
 For `NIVIS-DB-CONFIG`, run `NIVIS_APP_ENV=production php setup.php --check` from the deployed folder. The check reports the exact private config path and whether the credential variables are available. In production, empty username and password variables fall back to the private config file.
 
+For `NIVIS-DB-CONNECTION`, run the same check on the hosting server. It reports the attempted MySQL target and numeric driver error without printing credentials. A `localhost` connection retries over local TCP when the initial connection cannot be opened. To connect to MySQL on a separate server, set its host and port in the private configuration or through `NIVIS_DB_HOST` and `NIVIS_DB_PORT`.
+
+Local XAMPP uses `127.0.0.1` and port `3306` by default. For a local database on a different port, use a private `config.local.php` beside `index.php` that returns an array with a `port` setting. This file is used in local mode.
+
 The app's database user needs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` permissions. Use a database account with schema permissions for imports, and give PHP write access to the upload directory.
 
 ## Admin account recovery

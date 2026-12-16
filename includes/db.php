@@ -30,8 +30,14 @@ function nivisDatabaseSetting(
         : $environmentValue;
 }
 
+$dbEnvironment = nivisAppEnvironment();
+if (!in_array($dbEnvironment, ['local', 'production'], true)) {
+    nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Use local or production for NIVIS_APP_ENV.');
+}
+$dbIsProduction = $dbEnvironment === 'production';
+
 $dbPrivateFile = nivisPrivateDatabaseFile();
-$dbConfigPath = $dbPrivateFile ?? NIVIS_PRODUCTION_CONFIG;
+$dbConfigPath = nivisDatabaseConfigPath($dbEnvironment);
 $dbHasConfigFile = is_file($dbConfigPath);
 if ($dbPrivateFile !== null && !$dbHasConfigFile) {
     nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Check the configured private database file.');
@@ -39,12 +45,6 @@ if ($dbPrivateFile !== null && !$dbHasConfigFile) {
 if ($dbHasConfigFile && !is_readable($dbConfigPath)) {
     nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Give PHP read access to the private database file.');
 }
-
-$dbEnvironment = nivisAppEnvironment();
-if (!in_array($dbEnvironment, ['local', 'production'], true)) {
-    nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Use local or production for NIVIS_APP_ENV.');
-}
-$dbIsProduction = $dbEnvironment === 'production';
 
 $dbConfig = [];
 if ($dbHasConfigFile) {
@@ -78,39 +78,57 @@ if ($dbLegacyDsn !== null && !$dbHasHostSettings) {
     if (!is_string($dbLegacyDsn) || !str_starts_with($dbLegacyDsn, 'mysql:')) {
         nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Use a valid PDO MySQL DSN.');
     }
-    $dbDsn = $dbLegacyDsn;
+    $dbTargets = ['configured MySQL DSN' => $dbLegacyDsn];
 } else {
     if (!is_string($dbHost) || $dbHost === '' || preg_match('/[;\x00-\x20]/', $dbHost)
         || !is_string($dbName) || $dbName === '' || preg_match('/[;\x00-\x1f]/', $dbName)
         || filter_var($dbPort, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]) === false) {
         nivisDatabaseUnavailable('NIVIS-DB-CONFIG', 'Check the database host, port and name.');
     }
-    $dbDsn = "mysql:host=$dbHost;port=$dbPort;dbname=$dbName;charset=utf8mb4";
+    $dbTargets = ["$dbHost:$dbPort" => "mysql:host=$dbHost;port=$dbPort;dbname=$dbName;charset=utf8mb4"];
+    if (strcasecmp($dbHost, 'localhost') === 0) {
+        // PDO may use a Unix socket for localhost. Try TCP if that connection cannot be opened.
+        $dbTargets["127.0.0.1:$dbPort"] = "mysql:host=127.0.0.1;port=$dbPort;dbname=$dbName;charset=utf8mb4";
+    }
 }
 
 if (!class_exists(PDO::class) || !in_array('mysql', PDO::getAvailableDrivers(), true)) {
     nivisDatabaseUnavailable('NIVIS-DB-DRIVER', 'Enable the PHP PDO MySQL extension on hosting.');
 }
 
-try {
-    $pdo = new PDO(
-        $dbDsn,
-        $dbUser,
-        $dbPassword,
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
-        ]
-    );
-} catch (PDOException $e) {
-    $dbError = (int) ($e->errorInfo[1] ?? 0);
-    if (in_array($dbError, [1044, 1045, 1698], true)) {
-        nivisDatabaseUnavailable('NIVIS-DB-ACCESS', 'Check the username, password and database grants in hosting.');
+$dbLastTarget = array_key_last($dbTargets);
+foreach ($dbTargets as $dbTarget => $dbDsn) {
+    try {
+        $pdo = new PDO(
+            $dbDsn,
+            $dbUser,
+            $dbPassword,
+            [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES => false,
+            ]
+        );
+        break;
+    } catch (PDOException $e) {
+        $dbError = (int) ($e->errorInfo[1] ?? $e->getCode());
+        if ($dbTarget !== $dbLastTarget && in_array($dbError, [2002, 2003], true)) {
+            continue;
+        }
+        if (PHP_SAPI === 'cli') {
+            fwrite(STDERR, "MySQL target: $dbTarget (driver error $dbError)." . PHP_EOL);
+        }
+        if (in_array($dbError, [1044, 1045, 1698], true)) {
+            nivisDatabaseUnavailable('NIVIS-DB-ACCESS', 'Check the MySQL username, password and database grants.');
+        }
+        if ($dbError === 1049) {
+            nivisDatabaseUnavailable('NIVIS-DB-NAME', 'Check the configured database name.');
+        }
+        nivisDatabaseUnavailable(
+            'NIVIS-DB-CONNECTION',
+            $dbIsProduction ? 'Check the MySQL service, configured host and port on hosting.'
+                : 'Start MySQL in XAMPP and check the configured port.'
+        );
     }
-    if ($dbError === 1049) {
-        nivisDatabaseUnavailable('NIVIS-DB-NAME', 'Check the exact database name in the hosting panel.');
-    }
-    nivisDatabaseUnavailable('NIVIS-DB-CONNECTION', 'Check the MySQL service and hostname in the hosting panel.');
 }
-unset($dbConfig, $dbPassword);
+unset($dbConfig, $dbPassword, $dbLegacyDsn, $dbTargets, $dbDsn);
