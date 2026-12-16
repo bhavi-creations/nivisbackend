@@ -1,4 +1,4 @@
--- Import this schema into the configured NIVIS database (default: nivislabs_prodcuts).
+-- Import this schema into the configured database. The defaults are nivissoftware on hosting and nivislabs_prodcuts locally.
 CREATE TABLE IF NOT EXISTS admins (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(190) NOT NULL UNIQUE,

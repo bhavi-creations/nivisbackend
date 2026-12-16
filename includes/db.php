@@ -60,7 +60,7 @@ if ($dbHasConfigFile) {
 
 $dbHost = nivisDatabaseSetting('NIVIS_DB_HOST', $dbConfig, 'host', $dbIsProduction ? 'localhost' : '127.0.0.1');
 $dbPort = nivisDatabaseSetting('NIVIS_DB_PORT', $dbConfig, 'port', 3306);
-$dbName = nivisDatabaseSetting('NIVIS_DB_NAME', $dbConfig, 'dbname', 'nivislabs_prodcuts');
+$dbName = nivisDatabaseSetting('NIVIS_DB_NAME', $dbConfig, 'dbname', $dbIsProduction ? 'nivissoftware' : 'nivislabs_prodcuts');
 $dbUser = nivisDatabaseSetting('NIVIS_DB_USER', $dbConfig, 'user', $dbIsProduction ? 'bhavicreations' : 'root', $dbIsProduction);
 $dbPassword = nivisDatabaseSetting('NIVIS_DB_PASSWORD', $dbConfig, 'password', '', $dbIsProduction);
 $dbLegacyDsn = $dbConfig['dsn'] ?? null;
