@@ -19,7 +19,17 @@ function adminAccountCredentialsError(string $email, string $password): string
     if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         return 'Enter a valid email address.';
     }
-    if (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
+    return adminAccountNewPasswordError($password);
+}
+
+function adminAccountPasswordInputIsValid(string $password): bool
+{
+    return $password !== '' && strlen($password) <= 72 && !str_contains($password, "\0");
+}
+
+function adminAccountNewPasswordError(string $password): string
+{
+    if (strlen($password) < 12 || !adminAccountPasswordInputIsValid($password)) {
         return 'Use a password between 12 and 72 bytes.';
     }
     return '';

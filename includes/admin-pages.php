@@ -18,6 +18,7 @@ $adminPages = [
     'new-page.php' => ['name' => 'New Page', 'section' => 'Content', 'icon' => 'bi-file-earmark-plus', 'keywords' => 'add create cms page', 'parent' => 'pages.php'],
     'widgets.php' => ['name' => 'Widgets', 'section' => 'Content', 'icon' => 'bi-grid-3x3-gap', 'keywords' => 'banner slider slideshow'],
     'settings.php' => ['name' => 'Settings', 'section' => 'Store', 'icon' => 'bi-gear', 'keywords' => 'preferences configuration'],
+    'change-password.php' => ['name' => 'Change password', 'section' => 'Account', 'icon' => 'bi-key', 'keywords' => 'account sign in login security'],
 ];
 
 if (is_file(__DIR__ . '/../profile.php')) {

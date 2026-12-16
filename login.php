@@ -26,7 +26,7 @@ try {
         $error = 'Email or password is incorrect.';
 
         if (strlen($email) <= 190 && filter_var($email, FILTER_VALIDATE_EMAIL)
-            && $password !== '' && strlen($password) <= 72 && !str_contains($password, "\0")) {
+            && adminAccountPasswordInputIsValid($password)) {
             $stmt = $pdo->prepare('SELECT id, email, password_hash FROM admins WHERE email = ?');
             $stmt->execute([$email]);
             $admin = $stmt->fetch();

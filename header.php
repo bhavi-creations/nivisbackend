@@ -93,6 +93,10 @@ function headerEscape($value) {
                     <a class="header-section-account-link" href="settings.php">
                         <i class="bi bi-gear" aria-hidden="true"></i> Settings
                     </a>
+                    <a class="header-section-account-link" href="change-password.php"
+                       <?= $adminRoute === 'change-password.php' ? 'aria-current="page"' : '' ?>>
+                        <i class="bi bi-key" aria-hidden="true"></i> Change password
+                    </a>
                     <form action="logout.php" method="post" class="header-section-logout-form">
                         <input type="hidden" name="csrf_token" value="<?= headerEscape($_SESSION['logout_csrf']); ?>">
                         <button type="submit" class="header-section-account-link header-section-logout">

@@ -32,6 +32,8 @@ The app's database user needs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` permiss
 
 ## Admin account recovery
 
+Signed-in admins can change their own password through **Admin account menu → Change password**. Enter the current password and confirm the new one.
+
 The release's `schema.sql` includes the `admin_recovery_codes` table. If you migrated an existing database without this table, import `includes/admin-recovery.sql` to enable browser recovery. The app's database user needs the same permissions on `admin_recovery_codes`.
 
 If you forget your admin email or password, run `php setup.php --recovery-code` from the deployed folder. Open the login page, select **Forgot your email or password?**, and enter the code with a new email and password. The code expires after 15 minutes and works once. Generating another code invalidates the previous one. Sign in with the new credentials after the account is created.
