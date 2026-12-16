@@ -3,8 +3,8 @@
 The release package is for the document root of `nivislabsbackend.bhavicreations.com`. Use a trusted HTTPS certificate, PHP 8.1 or newer, and the PDO MySQL, mbstring, and fileinfo extensions.
 
 1. Extract the release into the subdomain's document root. Keep `.htaccess`, the `includes/.htaccess` file, and the bundled `dependencies` directory. Back up an existing deployment and retain its upload directory.
-2. On the hosting server, copy `config.production.example.php` to `config.production.php` and set the production MySQL password privately. You can also place the config outside the document root and set `NIVIS_DB_CONFIG_FILE` to its absolute path. The settings default to `localhost` on port `3306`, database `nivislabsbackend`, and user `bhavicreations`. Use the hosting panel values if its MySQL hostname or username differs.
-3. After connecting to the selected database, run `php setup.php --check`. For an empty database, import the release's `schema.sql` through phpMyAdmin and run the check again. For an existing database, back it up before import. The schema adds the pricing columns to the current NIVIS schema. Existing tables with different columns need a migration that preserves their data.
+2. Create the `nivislabs_prodcuts` database and grant the app's MySQL user access. For a new installation, import the release's `schema.sql` through phpMyAdmin. To move an existing installation, export its current database and import that export into the new database before switching the connection settings. Existing tables with different columns need a migration that preserves their data.
+3. Copy `config.production.example.php` to `config.production.php` and set the MySQL password privately. You can also place the config outside the document root and set `NIVIS_DB_CONFIG_FILE` to its absolute path. The defaults are `localhost` on port `3306`, database `nivislabs_prodcuts`, and user `bhavicreations`. Use the exact values from the hosting panel, including any database name prefix. Run `php setup.php --check` from the deployed folder to verify the connection and schema.
 4. Use an existing admin account to sign in. On a fresh database, run `php setup.php admin@example.com` in the hosting terminal and supply the admin password via standard input. Then open the subdomain's login page.
 
 Hosting environment variables can override private settings. The supported values are `NIVIS_APP_ENV`, `NIVIS_DB_HOST`, `NIVIS_DB_PORT`, `NIVIS_DB_NAME`, `NIVIS_DB_USER`, and `NIVIS_DB_PASSWORD`. Keep the production password out of Git and release archives.
@@ -12,3 +12,9 @@ Hosting environment variables can override private settings. The supported value
 For `NIVIS-DB-CONFIG`, run `NIVIS_APP_ENV=production php setup.php --check` from the deployed folder. The check reports the exact private config path and whether the credential variables are available. In production, empty username and password variables fall back to the private config file.
 
 The app's database user needs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` permissions. Use a database account with schema permissions for imports, and give PHP write access to the upload directory.
+
+## Admin account recovery
+
+The release's `schema.sql` includes the `admin_recovery_codes` table. If you migrated an existing database without this table, import `includes/admin-recovery.sql` to enable browser recovery. The app's database user needs the same permissions on `admin_recovery_codes`.
+
+If you forget your admin email or password, run `php setup.php --recovery-code` from the deployed folder. Open the login page, select **Forgot your email or password?**, and enter the code with a new email and password. The code expires after 15 minutes and works once. Generating another code invalidates the previous one. Sign in with the new credentials after the account is created.

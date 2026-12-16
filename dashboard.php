@@ -12,8 +12,10 @@ $orders = $pdo->query(
 )->fetch();
 
 $totalOrders = (int) $orders['total'];
-$completed = $totalOrders > 0 ? (int) round((int) $orders['completed'] * 100 / $totalOrders) : 0;
-$canceled = $totalOrders > 0 ? min(100 - $completed, (int) round((int) $orders['canceled'] * 100 / $totalOrders)) : 0;
+$completedCount = (int) $orders['completed'];
+$canceledCount = (int) $orders['canceled'];
+$completed = $totalOrders > 0 ? (int) round($completedCount * 100 / $totalOrders) : 0;
+$canceled = $totalOrders > 0 ? min(100 - $completed, (int) round($canceledCount * 100 / $totalOrders)) : 0;
 $other = $totalOrders > 0 ? 100 - $completed - $canceled : 0;
 $sales = storeMoney(storePaise($orders['sales']));
 
@@ -48,173 +50,132 @@ for ($index = 0; $index < $bucketCount; $index++) {
 }
 $chartMax = max($chartCounts);
 
-$dashboardProducts = [
-    ['Foaming Face Wash', 'foaming-face-wash.webp', 30100, 16],
-    ['Vit C Face Wash', 'vit-c-face-wash.webp', 36000, 15],
-    ['Baby Oil', 'baby-oil.webp', 23400, 14],
-    ['Foot Cream', 'foot-cream.webp', 40500, 13],
-    ['Foaming Face Wash - Acne', 'acne-face-wash.webp', 30100, 9],
-];
+$dashboardProducts = $pdo->query(
+    'SELECT id, product_name, sku, price, discount_percent, status
+     FROM products WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 5'
+)->fetchAll();
 
 $dashboardCards = [
-    ['Lifetime Sales', $sales, 'bi-currency-rupee', 'navy', 'Total sales excluding canceled orders'],
-    ['Total Orders', number_format($totalOrders), 'bi-bag-check', 'blue', 'Lifetime orders received'],
-    ['Completed Orders', $completed . '%', 'bi-check-circle', 'green', 'Order completion rate'],
-    ['Cancelled Orders', $canceled . '%', 'bi-x-circle', 'red', 'Order cancellation rate'],
+    ['Lifetime sales', $sales, 'bi-currency-rupee'],
+    ['Total orders', number_format($totalOrders), 'bi-bag-check'],
+    ['Completion rate', $completed . '%', 'bi-check-circle'],
+    ['Cancellation rate', $canceled . '%', 'bi-x-circle'],
+];
+$orderStatuses = [
+    ['Completed', 'complete', $completedCount, $completed],
+    ['In progress', 'progress', $totalOrders - $completedCount - $canceledCount, $other],
+    ['Canceled', 'canceled', $canceledCount, $canceled],
 ];
 
 require __DIR__ . '/header.php';
 ?>
 <section class="dashboard">
     <div class="dashboard-inner">
-        <div class="dashboard-header">
-            <h1 class="dashboard-title">Dashboard</h1>
-            <div class="dashboard-date">
-                <i class="bi bi-calendar3" aria-hidden="true"></i>
-                <time datetime="<?= $today->format('Y-m-d') ?>"><?= $today->format('d M, Y') ?></time>
+        <header class="dashboard-header">
+            <div>
+                <h1>Dashboard</h1>
+                <time datetime="<?= $today->format('Y-m-d') ?>"><?= $today->format('l, j F Y') ?></time>
             </div>
-        </div>
+            <a class="admin-primary-button" href="new-product.php">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add product
+            </a>
+        </header>
 
-        <div class="dashboard-summary-grid">
-            <?php foreach ($dashboardCards as [$title, $value, $icon, $color, $description]): ?>
-                <div class="dashboard-summary-card">
-                    <div class="dashboard-summary-top">
-                        <h2 class="dashboard-summary-label"><?= headerEscape($title) ?></h2>
-                        <div class="dashboard-summary-icon dashboard-icon-<?= $color ?>" aria-hidden="true">
-                            <i class="bi <?= $icon ?>"></i>
-                        </div>
-                    </div>
-                    <p class="dashboard-summary-value"><?= headerEscape($value) ?></p>
-                    <p class="dashboard-summary-description"><?= headerEscape($description) ?></p>
+        <dl class="dashboard-summary" aria-label="Store totals">
+            <?php foreach ($dashboardCards as [$title, $value, $icon]): ?>
+                <div>
+                    <dt><i class="bi <?= $icon ?>" aria-hidden="true"></i> <?= headerEscape($title) ?></dt>
+                    <dd><?= headerEscape($value) ?></dd>
                 </div>
             <?php endforeach; ?>
-        </div>
+        </dl>
 
         <div class="dashboard-content-grid">
-            <article class="dashboard-card dashboard-sales-card">
-                <div class="dashboard-card-header">
-                    <div>
-                        <h2 class="dashboard-card-title">Sales Statistics</h2>
-                        <p class="dashboard-card-subtitle">Orders by period</p>
-                    </div>
-                    <nav class="dashboard-period-filter" aria-label="Sales period">
+            <section class="dashboard-panel" aria-labelledby="orderTrendTitle">
+                <header class="dashboard-panel-header">
+                    <h2 id="orderTrendTitle">Orders over time</h2>
+                    <nav class="dashboard-period-filter" aria-label="Order period">
                         <?php foreach (array_keys($periods) as $option): ?>
-                            <a href="?period=<?= $option ?>" class="dashboard-period-btn<?= $option === $period ? ' active' : '' ?>"
+                            <a href="?period=<?= $option ?>"
                                <?= $option === $period ? 'aria-current="page"' : '' ?>><?= ucfirst($option) ?></a>
                         <?php endforeach; ?>
                     </nav>
-                </div>
-                <div class="dashboard-sales-chart">
+                </header>
+                <div class="dashboard-chart">
                     <?php if ($chartMax === 0): ?>
-                        <p class="dashboard-chart-empty">No orders in this period.</p>
-                    <?php else: ?>
-                        <ul class="dashboard-chart-bars" aria-label="Order volumes">
-                            <?php foreach ($chartCounts as $label => $count): ?>
-                                <li>
-                                    <span class="dashboard-bar-track" aria-hidden="true">
-                                        <span style="--bar-height: <?= (int) round($count * 100 / $chartMax) ?>%"></span>
-                                    </span>
-                                    <strong><?= number_format($count) ?></strong>
-                                    <span><?= headerEscape($label) ?></span>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
+                        <p class="dashboard-chart-empty"><i class="bi bi-bar-chart" aria-hidden="true"></i>No orders in this period.</p>
                     <?php endif; ?>
+                    <ul class="dashboard-chart-bars" aria-label="Order counts by date">
+                        <?php foreach ($chartCounts as $label => $count): ?>
+                            <li>
+                                <div class="dashboard-chart-column">
+                                    <?php if ($chartMax > 0): ?>
+                                        <strong><?= number_format($count) ?></strong>
+                                        <span style="--bar-height: <?= (int) round($count * 100 / $chartMax) ?>%" aria-hidden="true"></span>
+                                    <?php endif; ?>
+                                </div>
+                                <span><?= headerEscape($label) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
                 </div>
-            </article>
+            </section>
 
-            <article class="dashboard-card">
-                <div class="dashboard-card-header">
-                    <div>
-                        <h2 class="dashboard-card-title">Lifetime Sales</h2>
-                        <p class="dashboard-card-subtitle">Sales and order status</p>
-                    </div>
-                    <div class="dashboard-small-icon" aria-hidden="true"><i class="bi bi-pie-chart"></i></div>
-                </div>
+            <section class="dashboard-panel" aria-labelledby="orderStatusTitle">
+                <header class="dashboard-panel-header">
+                    <h2 id="orderStatusTitle">Order status</h2>
+                    <a class="dashboard-panel-link" href="orders.php">View orders <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                </header>
 
-                <div class="dashboard-lifetime-chart"
-                     style="--orders-other: <?= $other ?>%; --orders-complete: <?= $totalOrders > 0 ? 100 - $canceled : 0 ?>%;
-                            --orders-total: <?= $totalOrders > 0 ? 100 : 0 ?>%;">
-                    <div class="dashboard-donut-center">
-                        <strong><?= number_format($totalOrders) ?></strong>
-                        <span>Total Orders</span>
-                    </div>
-                </div>
-
-                <div class="dashboard-lifetime-details">
-                    <?php foreach ([
-                        ['Other Orders', 'navy', $other],
-                        ['Completed', 'green', $completed],
-                        ['Cancelled', 'red', $canceled],
-                    ] as [$label, $color, $percent]): ?>
-                        <div class="dashboard-lifetime-row">
-                            <div><span class="dashboard-status-dot dashboard-dot-<?= $color ?>" aria-hidden="true"></span><?= $label ?></div>
-                            <strong><?= $percent ?>%</strong>
-                        </div>
+                <div class="dashboard-status-track" aria-hidden="true">
+                    <?php foreach ($orderStatuses as [, $status, , $percent]): ?>
+                        <span class="dashboard-status-<?= $status ?>" style="width: <?= $percent ?>%"></span>
                     <?php endforeach; ?>
                 </div>
+                <dl class="dashboard-status-list">
+                    <?php foreach ($orderStatuses as [$label, $status, $count]): ?>
+                        <div>
+                            <dt><span class="dashboard-status-<?= $status ?>" aria-hidden="true"></span><?= $label ?></dt>
+                            <dd><?= number_format($count) ?></dd>
+                        </div>
+                    <?php endforeach; ?>
+                </dl>
+            </section>
+        </div>
 
-                <div class="dashboard-lifetime-revenue">
-                    <span>Total Lifetime Revenue</span>
-                    <strong><?= headerEscape($sales) ?></strong>
-                </div>
-            </article>
-
-            <article class="dashboard-card dashboard-best-sellers">
-                <div class="dashboard-card-header">
-                    <h2 class="dashboard-card-title">Sample Best Sellers</h2>
-                    <a href="products.php" class="dashboard-view-btn">
-                        View All Products <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
-                    </a>
-                </div>
+        <section class="dashboard-panel dashboard-products" aria-labelledby="recentProductsTitle">
+            <header class="dashboard-panel-header">
+                <h2 id="recentProductsTitle">Recent products</h2>
+                <a class="dashboard-panel-link" href="products.php">View products <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            </header>
+            <?php if (!$dashboardProducts): ?>
+                <p class="dashboard-products-empty"><i class="bi bi-box-seam" aria-hidden="true"></i> No products yet.</p>
+            <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table dashboard-product-table align-middle">
+                    <table class="dashboard-product-table">
                         <thead>
                             <tr>
-                                <th scope="col">Product Name</th>
+                                <th scope="col">Product</th>
+                                <th scope="col">SKU</th>
                                 <th scope="col">Price</th>
-                                <th scope="col">Units Sold</th>
-                                <th scope="col">Sales Performance</th>
+                                <th scope="col">Status</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php $maxSold = max(array_column($dashboardProducts, 3)); ?>
-                            <?php foreach ($dashboardProducts as [$name, $image, $price, $sold]): ?>
-                                <?php
-                                $imagePath = 'assets/images/' . $image;
-                                $performance = (int) round($sold * 100 / $maxSold);
-                                ?>
+                            <?php foreach ($dashboardProducts as $product): ?>
+                                <?php $price = productSellingPrice(storePaise($product['price']), storePaise($product['discount_percent'])); ?>
                                 <tr>
-                                    <td>
-                                        <div class="dashboard-product-info">
-                                            <div class="dashboard-product-image">
-                                                <?php if (is_file(__DIR__ . '/' . $imagePath)): ?>
-                                                    <img src="<?= headerEscape($imagePath) ?>" alt="" loading="lazy">
-                                                <?php else: ?>
-                                                    <i class="bi bi-box-seam" aria-hidden="true"></i>
-                                                <?php endif; ?>
-                                            </div>
-                                            <span class="dashboard-product-name"><?= headerEscape($name) ?></span>
-                                        </div>
-                                    </td>
-                                    <td class="dashboard-product-price"><?= storeMoney($price) ?></td>
-                                    <td><span class="dashboard-sold-badge"><?= $sold ?> sold</span></td>
-                                    <td>
-                                        <div class="dashboard-performance">
-                                            <div class="dashboard-progress-track" role="progressbar" aria-label="Sales relative to top seller"
-                                                 aria-valuenow="<?= $performance ?>" aria-valuemin="0" aria-valuemax="100">
-                                                <div class="dashboard-progress-fill" style="width: <?= $performance ?>%"></div>
-                                            </div>
-                                            <span><?= $performance ?>%</span>
-                                        </div>
-                                    </td>
+                                    <th scope="row"><a href="view-record.php?type=product&amp;id=<?= (int) $product['id'] ?>"><?= headerEscape($product['product_name']) ?></a></th>
+                                    <td><?= headerEscape($product['sku']) ?></td>
+                                    <td><?= headerEscape(storeMoney($price)) ?></td>
+                                    <td><?= $product['status'] ? 'Active' : 'Disabled' ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
-            </article>
-        </div>
+            <?php endif; ?>
+        </section>
     </div>
 </section>
 <?php require __DIR__ . '/footer.php'; ?>

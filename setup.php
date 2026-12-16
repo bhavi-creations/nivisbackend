@@ -9,7 +9,7 @@ if (!$cli && !localAdminSetupAvailable()) {
 }
 
 if ($cli && $argc !== 2) {
-    fwrite(STDERR, "Usage: php setup.php --check | php setup.php email@example.com (password via standard input)\n");
+    fwrite(STDERR, "Usage: php setup.php --check | php setup.php --recovery-code | php setup.php email@example.com (password via standard input)\n");
     exit(1);
 }
 
@@ -37,6 +37,19 @@ if ($cli && $argv[1] === '--check') {
     exit(nivisCheckDatabase($pdo, $dbEnvironment));
 }
 
+if ($cli && $argv[1] === '--recovery-code') {
+    require_once __DIR__ . '/includes/admin-recovery.php';
+    try {
+        $code = adminRecoveryIssueCode($pdo);
+        echo "One-time admin recovery code (expires in 15 minutes):\n$code\n";
+        exit;
+    } catch (PDOException $e) {
+        error_log('NIVIS recovery code creation failed (' . $e->getCode() . ').');
+        fwrite(STDERR, "Could not create a recovery code. Import includes/admin-recovery.sql into the selected database and check the database user's grants.\n");
+        exit(1);
+    }
+}
+
 $email = '';
 $error = '';
 
@@ -54,24 +67,15 @@ try {
         $email = trim($cli ? $argv[1] : adminAccountPost('email'));
         $password = $cli ? rtrim((string) fgets(STDIN), "\r\n") : adminAccountPost('password');
 
-        if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $error = 'Enter a valid email address.';
-        } elseif (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
-            $error = 'Use a password between 12 and 72 bytes.';
-        } else {
-            $sql = $cli
-                ? 'INSERT INTO admins (email, password_hash) VALUES (?, ?)'
-                : 'INSERT INTO admins (id, email, password_hash)
-                   SELECT 1, ?, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM admins)';
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$email, password_hash($password, PASSWORD_DEFAULT)]);
-
+        $error = adminAccountCredentialsError($email, $password);
+        if ($error === '') {
+            $created = adminAccountCreate($pdo, $email, $password, !$cli);
             if ($cli) {
                 echo "Admin account created.\n";
                 exit;
             }
 
-            $_SESSION['admin_account_created'] = $stmt->rowCount() === 1;
+            $_SESSION['admin_account_created'] = $created;
             header('Location: login.php', true, 303);
             exit;
         }
@@ -98,4 +102,5 @@ if ($cli) {
 $pageTitle = 'Create your admin account';
 $buttonLabel = 'Create account';
 $formAction = 'setup.php';
+$creatingAccount = true;
 require __DIR__ . '/includes/admin-account-form.php';

@@ -4,7 +4,7 @@
 return [
     'host' => 'localhost',
     'port' => 3306,
-    'dbname' => 'nivislabsbackend',
+    'dbname' => 'nivislabs_prodcuts',
     'user' => 'bhavicreations',
     'password' => '',
 ];

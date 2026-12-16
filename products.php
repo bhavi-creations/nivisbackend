@@ -317,10 +317,6 @@ require __DIR__ . '/header.php';
 
                     <h2>All Products</h2>
 
-                    <p>
-                        Manage and organize your product catalogue.
-                    </p>
-
                 </div>
 
                 <span class="product-page-count">

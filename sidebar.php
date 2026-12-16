@@ -6,12 +6,12 @@ if (!isset($adminPage)) {
 }
 
 $sidebarMenus = [
-    'Overview' => ['dashboard.php'],
+    '' => ['dashboard.php'],
     'Catalog' => ['products.php', 'categories.php', 'collections.php', 'attributes.php'],
     'Sales' => ['orders.php', 'customers.php', 'coupons.php', 'discounts.php'],
     'Content' => ['pages.php', 'widgets.php'],
     'Store' => ['settings.php', 'extensions.php'],
-    'Quick links' => ['new-product.php', 'new-coupon.php'],
+    'Create' => ['new-product.php', 'new-coupon.php'],
 ];
 
 $sidebarActiveRoute = $adminPage['parent'] ?? $adminRoute;
@@ -19,10 +19,10 @@ $sidebarActiveRoute = $adminPage['parent'] ?? $adminRoute;
 <aside class="new-admin-sidebar" id="newAdminSidebar" aria-labelledby="adminSidebarTitle">
     <div class="new-admin-sidebar-header">
         <a href="dashboard.php" class="new-admin-sidebar-brand" id="adminSidebarTitle">
-            <span class="new-admin-sidebar-brand-icon" aria-hidden="true">N</span>
+            <span class="admin-brand-mark" aria-hidden="true">N</span>
             <span class="new-admin-sidebar-brand-label">
                 <strong>NIVIS</strong>
-                <small>Store Admin</small>
+                <small>Store admin</small>
             </span>
         </a>
 
@@ -33,7 +33,9 @@ $sidebarActiveRoute = $adminPage['parent'] ?? $adminRoute;
     <nav class="new-admin-sidebar-navigation" aria-label="Admin pages">
         <?php foreach ($sidebarMenus as $section => $routes): ?>
             <div class="new-admin-sidebar-group">
-                <div class="new-admin-sidebar-heading"><?= headerEscape($section); ?></div>
+                <?php if ($section !== ''): ?>
+                    <div class="new-admin-sidebar-heading"><?= headerEscape($section); ?></div>
+                <?php endif; ?>
                 <ul class="new-admin-sidebar-list">
                     <?php foreach ($routes as $route): ?>
                         <?php

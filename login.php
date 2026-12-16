@@ -56,4 +56,5 @@ try {
 $pageTitle = 'Admin sign in';
 $buttonLabel = 'Sign in';
 $formAction = 'login.php';
+$creatingAccount = false;
 require __DIR__ . '/includes/admin-account-form.php';
