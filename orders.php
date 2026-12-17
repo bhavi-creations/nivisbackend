@@ -2,6 +2,8 @@
 
 require_once __DIR__ . '/includes/admin-auth.php';
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/admin-records.php';
+require_once __DIR__ . '/includes/store-pricing.php';
 
 
 /* ESCAPE HTML */
@@ -74,6 +76,8 @@ if ($search !== '') {
     $where[] = "(
         order_number LIKE :order_search
         OR customer_email LIKE :email_search
+        OR customer_name LIKE :name_search
+        OR customer_phone LIKE :phone_search
     )";
 
     $params['order_search'] =
@@ -81,6 +85,8 @@ if ($search !== '') {
 
     $params['email_search'] =
         '%' . $search . '%';
+    $params['name_search'] = '%' . $search . '%';
+    $params['phone_search'] = '%' . $search . '%';
 
 }
 
@@ -132,10 +138,14 @@ $sql = "
     SELECT
         id,
         order_number,
+        customer_name,
         customer_email,
+        customer_phone,
         shipment_status,
         payment_status,
+        payment_method,
         grand_total,
+        currency,
         created_at
 
     FROM orders
@@ -408,7 +418,8 @@ require __DIR__ . '/header.php';
                         <input type="search"
                                class="form-control"
                                name="search"
-                               placeholder="Search order or email..."
+                               placeholder="Search order, customer, email or phone"
+                               aria-label="Search by order number, customer, email or phone"
                                value="<?= orderEscape($search); ?>">
 
                     </div>
@@ -530,7 +541,7 @@ require __DIR__ . '/header.php';
 
                             <th>Date</th>
 
-                            <th>Customer Email</th>
+                            <th>Customer</th>
 
                             <th>Shipment Status</th>
 
@@ -596,6 +607,7 @@ require __DIR__ . '/header.php';
 
                                     <td>
 
+                                        <strong class="d-block"><?= orderEscape($item['customer_name']); ?></strong>
                                         <div class="order-customer-email">
 
                                             <?= orderEscape(
@@ -603,6 +615,9 @@ require __DIR__ . '/header.php';
                                             ); ?>
 
                                         </div>
+                                        <?php if (!empty($item['customer_phone'])): ?>
+                                            <small class="d-block text-muted"><?= orderEscape($item['customer_phone']); ?></small>
+                                        <?php endif; ?>
 
                                     </td>
 
@@ -641,6 +656,7 @@ require __DIR__ . '/header.php';
                                             ); ?>
 
                                         </span>
+                                        <small class="d-block mt-1 text-muted"><?= orderEscape(adminOrderPaymentLabel($item['payment_method'])); ?></small>
 
                                     </td>
 
@@ -651,10 +667,7 @@ require __DIR__ . '/header.php';
 
                                         <span class="order-amount">
 
-                                            ₹<?= number_format(
-                                                (float)$item['grand_total'],
-                                                2
-                                            ); ?>
+                                            <?= orderEscape(storeMoney(storePaise($item['grand_total']), $item['currency'])); ?>
 
                                         </span>
 
@@ -668,11 +681,8 @@ require __DIR__ . '/header.php';
                                         <div class="order-actions">
 
                                             <a href="view-record.php?type=order&amp;id=<?= (int)$item['id']; ?>"
-                                               class="order-view-btn"
-                                               title="View Order"
-                                               aria-label="View order">
-
-                                                <i class="bi bi-eye"></i>
+                                               class="order-view-btn w-auto gap-2 px-2">
+                                                <i class="bi bi-eye" aria-hidden="true"></i> View details
 
                                             </a>
 

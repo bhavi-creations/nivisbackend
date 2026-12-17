@@ -59,18 +59,20 @@ $where = [];
 $params = [];
 
 
-/* SEARCH BY NAME OR EMAIL */
+/* SEARCH BY NAME, EMAIL OR PHONE */
 
 if ($search !== '') {
 
     $where[] = "(
         full_name LIKE :name_search
         OR email LIKE :email_search
+        OR phone LIKE :phone_search
     )";
 
     $params['name_search'] = '%' . $search . '%';
 
     $params['email_search'] = '%' . $search . '%';
+    $params['phone_search'] = '%' . $search . '%';
 
 }
 
@@ -121,6 +123,7 @@ $sql = "
         id,
         full_name,
         email,
+        phone,
         status,
         created_at
 
@@ -243,10 +246,10 @@ require __DIR__ . '/header.php';
 
                 </span>
 
-                <h1>Customers</h1>
+                <h1><?= customerEscape($adminPage['name']); ?></h1>
 
                 <p>
-                    Manage and monitor your registered customers.
+                    View customers who signed up on the website.
                 </p>
 
             </div>
@@ -349,7 +352,7 @@ require __DIR__ . '/header.php';
                     <h2>All Customers</h2>
 
                     <p>
-                        View and manage your customer database.
+                        Open a customer to view their contact and address details.
                     </p>
 
                 </div>
@@ -387,7 +390,8 @@ require __DIR__ . '/header.php';
                         <input type="search"
                                name="search"
                                class="form-control"
-                               placeholder="Search name or email..."
+                               placeholder="Search name, email or phone"
+                               aria-label="Search by name, email or phone"
                                value="<?= customerEscape($search); ?>">
 
                     </div>
@@ -488,7 +492,7 @@ require __DIR__ . '/header.php';
 
                             <th>Full Name</th>
 
-                            <th>Email</th>
+                            <th>Contact</th>
 
                             <th>Status</th>
 
@@ -558,7 +562,7 @@ require __DIR__ . '/header.php';
                                     </td>
 
 
-                                    <!-- EMAIL -->
+                                    <!-- CONTACT -->
 
                                     <td>
 
@@ -569,6 +573,9 @@ require __DIR__ . '/header.php';
                                             ); ?>
 
                                         </span>
+                                        <?php if (!empty($customer['phone'])): ?>
+                                            <small class="d-block text-muted"><?= customerEscape($customer['phone']); ?></small>
+                                        <?php endif; ?>
 
                                     </td>
 
@@ -625,11 +632,8 @@ require __DIR__ . '/header.php';
                                         <div class="customer-section-actions">
 
                                             <a href="view-record.php?type=customer&amp;id=<?= (int)$customer['id']; ?>"
-                                               class="customer-section-view"
-                                               title="View Customer"
-                                               aria-label="View customer">
-
-                                                <i class="bi bi-eye"></i>
+                                               class="customer-section-view w-auto gap-2 px-2">
+                                                <i class="bi bi-eye" aria-hidden="true"></i> View details
 
                                             </a>
 
@@ -655,18 +659,14 @@ require __DIR__ . '/header.php';
 
                                         </div>
 
-                                        <h3>No customers found</h3>
-
-                                        <p>
-                                            No customers match your current filters.
-                                        </p>
-
-                                        <a href="customers.php"
-                                           class="customer-section-filter-btn">
-
-                                            Clear Filters
-
-                                        </a>
+                                        <?php if ((int) $stats['total_customers'] === 0): ?>
+                                            <h3>No customer signups yet</h3>
+                                            <p>New website signups will appear here.</p>
+                                        <?php else: ?>
+                                            <h3>No customers found</h3>
+                                            <p>No customers match your current filters.</p>
+                                            <a href="customers.php" class="customer-section-filter-btn">Clear Filters</a>
+                                        <?php endif; ?>
 
                                     </div>
 

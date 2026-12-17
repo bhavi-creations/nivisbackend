@@ -30,7 +30,8 @@ $details = [
         'display_on_frontend' => 'Show on storefront', 'sort_order' => 'Sort order', 'options' => 'Options',
     ],
     'customer' => [
-        'full_name' => 'Name', 'email' => 'Email', 'phone' => 'Phone', 'status' => 'Status',
+        'full_name' => 'Name', 'email' => 'Email', 'phone' => 'Mobile number', 'status' => 'Status',
+        'address_line' => 'Address', 'city' => 'City', 'state' => 'State', 'postcode' => 'PIN code',
         'customer_group' => 'Customer group', 'gender' => 'Gender', 'date_of_birth' => 'Date of birth',
         'email_verified_at' => 'Email verified', 'last_login_at' => 'Last sign-in',
     ],
@@ -39,7 +40,7 @@ $details = [
         'customer_phone' => 'Phone', 'order_status' => 'Order status', 'payment_method' => 'Payment method',
         'payment_status' => 'Payment status', 'shipment_status' => 'Shipment status',
         'billing_address' => 'Billing address', 'shipping_address' => 'Shipping address',
-        'subtotal' => 'Subtotal', 'product_discount' => 'Product discount', 'coupon_code' => 'Coupon',
+        'subtotal' => 'Subtotal after product discounts', 'product_discount' => 'Product discount', 'coupon_code' => 'Coupon',
         'coupon_discount' => 'Coupon discount', 'shipping_amount' => 'Shipping charge',
         'shipping_discount' => 'Shipping discount', 'tax_amount' => 'Tax', 'grand_total' => 'Grand total',
         'currency' => 'Currency', 'awb_number' => 'AWB number', 'courier_name' => 'Courier',
@@ -59,6 +60,7 @@ if ($record === null) {
 }
 
 $images = [];
+$orderItems = [];
 if ($type === 'product') {
     $originalPrice = storePaise($record['price']);
     $discount = storePaise($record['discount_percent']);
@@ -90,14 +92,30 @@ if ($type === 'product') {
     $stmt->execute([$id]);
     $record['options'] = implode("\n", $stmt->fetchAll(PDO::FETCH_COLUMN));
 } elseif ($type === 'order') {
-    $shippingRegular = storePaise($record['shipping_amount']);
-    $shippingPayable = max(0, $shippingRegular - storePaise($record['shipping_discount']));
+    $stmt = $pdo->prepare('SELECT product_name, sku, quantity, original_price, unit_price, line_total
+        FROM order_items WHERE order_id = ? ORDER BY id');
+    $stmt->execute([$id]);
+    $orderItems = $stmt->fetchAll();
+
+    $shippingPayable = storePaise($record['shipping_amount']);
+    $shippingRegular = $shippingPayable + storePaise($record['shipping_discount']);
     $shippingCurrency = $record['currency'];
     $shippingSetting = $pdo->query('SELECT show_regular_shipping_charge FROM store_settings WHERE id = 1')->fetchColumn();
     $shippingShowRegular = $shippingSetting === false || (bool) $shippingSetting;
+    $record['payment_method'] = adminOrderPaymentLabel($record['payment_method']);
+    foreach (['subtotal', 'product_discount', 'coupon_discount', 'shipping_discount', 'tax_amount', 'grand_total'] as $field) {
+        $record[$field] = storeMoney(storePaise($record[$field]), $record['currency']);
+    }
     foreach (['billing_address', 'shipping_address'] as $field) {
         $address = json_decode((string) $record[$field], true);
         if (is_array($address)) {
+            if (isset($address['address_1'])) {
+                $address['state'] = ($address['state_name'] ?? '') ?: ($address['state'] ?? '');
+                if (($address['country'] ?? '') === 'IN') {
+                    $address['country'] = 'India';
+                }
+                unset($address['state_name']);
+            }
             $lines = [];
             array_walk_recursive($address, static function ($value) use (&$lines): void {
                 if (is_scalar($value) && $value !== '') {
@@ -111,34 +129,88 @@ if ($type === 'product') {
 
 $editUrl = in_array($type, ['product', 'category', 'collection', 'attribute'], true)
     ? adminRecordEditUrl($type, $id) : null;
+$productOrigins = [
+    'dashboard' => ['dashboard.php#recentProductsTitle', 'Back to dashboard'],
+    'discounts' => ['discounts.php', 'Back to discounts'],
+];
+$origin = $_GET['from'] ?? '';
+$backUrl = $entity['page'];
+$backLabel = match ($type) {
+    'customer' => 'Back to customer signups',
+    'order' => 'Back to orders',
+    default => 'Back to list',
+};
+if ($type === 'product' && is_string($origin) && isset($productOrigins[$origin])) {
+    [$backUrl, $backLabel] = $productOrigins[$origin];
+}
+$fields = $details[$type] + ['created_at' => 'Created'];
+$wideFields = array_flip(['description', 'meta_description', 'options', 'address_line', 'billing_address',
+    'shipping_address', 'customer_note', 'admin_note']);
+$fields = array_diff_key($fields, $wideFields) + array_intersect_key($fields, $wideFields);
 $adminPageOverride = ['name' => $entity['name'] . ' Details', 'section' => $entity['section'], 'parent' => $entity['page']];
 require __DIR__ . '/header.php';
 ?>
-<section class="container-xl py-4">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+<section class="admin-record" aria-labelledby="recordTitle">
+    <header class="admin-record-header">
         <div>
-            <a href="<?= headerEscape($entity['page']) ?>">Back to list</a>
-            <h1 class="h3 mb-0 mt-2"><?= headerEscape($adminPage['name']) ?></h1>
+            <a class="admin-record-back" href="<?= headerEscape($backUrl) ?>">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> <?= headerEscape($backLabel) ?>
+            </a>
+            <h1 id="recordTitle"><?= headerEscape($adminPage['name']) ?></h1>
         </div>
         <?php if ($editUrl !== null): ?>
-            <a class="btn btn-dark" href="<?= headerEscape($editUrl) ?>">Edit <?= headerEscape($entity['name']) ?></a>
+            <a class="admin-primary-button" href="<?= headerEscape($editUrl) ?>">Edit <?= headerEscape($entity['name']) ?></a>
         <?php endif; ?>
-    </div>
-    <div class="card border-0 shadow-sm p-4">
+    </header>
+    <div class="admin-record-panel">
+        <?php if ($type === 'order'): ?>
+            <section aria-labelledby="orderedItemsTitle" class="mb-4">
+                <h2 class="h5 mb-3" id="orderedItemsTitle">Ordered items</h2>
+                <?php if ($orderItems === []): ?>
+                    <p class="text-muted mb-0">No saved items for this order.</p>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Product</th><th scope="col">SKU</th><th scope="col">Qty</th>
+                                    <th scope="col" class="text-end">MRP</th><th scope="col" class="text-end">Unit price</th>
+                                    <th scope="col" class="text-end">Line total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($orderItems as $item): ?>
+                                    <tr>
+                                        <th scope="row"><?= headerEscape($item['product_name']) ?></th>
+                                        <td><?= headerEscape($item['sku']) ?></td>
+                                        <td><?= (int) $item['quantity'] ?></td>
+                                        <?php foreach (['original_price', 'unit_price', 'line_total'] as $amount): ?>
+                                            <td class="text-end text-nowrap"><?= headerEscape(storeMoney(storePaise($item[$amount]), $record['currency'])) ?></td>
+                                        <?php endforeach; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </section>
+        <?php endif; ?>
         <?php if ($images): ?>
-            <div class="d-flex flex-wrap gap-3 mb-4">
-                <?php foreach ($images as $image): ?>
-                    <img src="<?= headerEscape($image) ?>" alt="<?= headerEscape($entity['name']) ?> image"
-                         class="rounded border object-fit-cover" width="108" height="108">
+            <div class="admin-record-gallery" style="--gallery-image-count: <?= count($images) ?>"
+                 role="group" aria-label="<?= headerEscape($entity['name']) ?> images">
+                <?php foreach ($images as $index => $image): ?>
+                    <img src="<?= headerEscape($image) ?>" alt="<?= headerEscape($entity['name']) ?> image <?= $index + 1 ?>"
+                         width="128" height="128">
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
-        <dl class="row gx-4 gy-3 mb-0">
-            <?php foreach ($details[$type] + ['created_at' => 'Created'] as $field => $label): ?>
+        <dl class="admin-record-fields">
+            <?php foreach ($fields as $field => $label): ?>
                 <?php
                 $value = $record[$field] ?? '';
                 if ($field === 'description' && $type === 'product') {
-                    $value = html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8');
+                    $paragraphs = preg_replace('~<(?:br\b[^>]*|/(?:p|li|h[1-6]|blockquote|tr))>~i', "\n", (string) $value);
+                    $value = trim(html_entity_decode(strip_tags($paragraphs), ENT_QUOTES, 'UTF-8'));
                 }
                 if ($field === 'status' && in_array($type, ['product', 'category'], true)) {
                     $value = (int) $value === 1 ? 'Active' : 'Inactive';
@@ -147,10 +219,15 @@ require __DIR__ . '/header.php';
                 } elseif (in_array($field, ['product_type', 'visibility', 'stock_status', 'order_status', 'payment_status', 'shipment_status', 'attribute_type', 'status'], true)) {
                     $value = ucfirst(str_replace('_', ' ', (string) $value));
                 }
+                $fieldLayout = match (true) {
+                    $field === 'sku' => 'admin-record-field-sku',
+                    isset($wideFields[$field]) => 'admin-record-field-wide',
+                    default => '',
+                };
                 ?>
-                <div class="col-sm-6 col-lg-4">
+                <div<?= $fieldLayout !== '' ? ' class="' . $fieldLayout . '"' : '' ?>>
                     <dt><?= headerEscape($label) ?></dt>
-                    <dd class="text-break mb-0">
+                    <dd>
                         <?php if ($type === 'order' && $field === 'shipping_amount'): ?>
                             <?php require __DIR__ . '/includes/shipping-price.php'; ?>
                         <?php else: ?>

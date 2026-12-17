@@ -11,7 +11,7 @@ $adminPages = [
     'attributes.php' => ['name' => 'Attributes', 'section' => 'Catalog', 'icon' => 'bi-sliders', 'keywords' => 'attribute size color'],
     'new-attribute.php' => ['name' => 'New Attribute', 'section' => 'Catalog', 'icon' => 'bi-plus-circle', 'keywords' => 'add create size color', 'parent' => 'attributes.php'],
     'orders.php' => ['name' => 'Orders', 'section' => 'Sales', 'icon' => 'bi-bag-check', 'keywords' => 'purchase sales shipment'],
-    'customers.php' => ['name' => 'Customers', 'section' => 'Sales', 'icon' => 'bi-people', 'keywords' => 'users buyers'],
+    'customers.php' => ['name' => 'Customer Signups', 'section' => 'Sales', 'icon' => 'bi-people', 'keywords' => 'customers users buyers website registrations accounts'],
     'coupons.php' => ['name' => 'Coupons', 'section' => 'Sales', 'icon' => 'bi-ticket-perforated', 'keywords' => 'discount offer promotion'],
     'discounts.php' => ['name' => 'Discounts', 'section' => 'Sales', 'icon' => 'bi-percent', 'keywords' => 'product selling price offer promotion'],
     'pages.php' => ['name' => 'CMS Pages', 'section' => 'Content', 'icon' => 'bi-file-earmark-text', 'keywords' => 'cms website content'],

@@ -252,6 +252,9 @@ require __DIR__ . '/header.php';
         <?php if ($id !== null): ?>
             <input type="hidden" name="id" value="<?= $id ?>">
         <?php endif; ?>
+        <?php if ($type === 'product'): ?>
+            <input type="hidden" name="original_discount_percent" value="<?= headerEscape($record['discount_percent']) ?>">
+        <?php endif; ?>
         <div class="row g-3">
             <?php foreach ($fields as $field => [$label, $inputType, $setting]): ?>
                 <?php

@@ -17,6 +17,8 @@ $newProductAttributeGroups = $pdo->query(
     'SELECT id, group_name FROM attribute_groups ORDER BY group_name'
 )->fetchAll(PDO::FETCH_KEY_PAIR);
 
+$defaultProductDiscount = storeCatalogDiscount($pdo) ?? NIVIS_DEFAULT_PRODUCT_DISCOUNT;
+$previewProduct = ['discount_percent' => $defaultProductDiscount];
 $loadStorePricing = true;
 require __DIR__ . '/header.php';
 ?>
@@ -58,6 +60,7 @@ require __DIR__ . '/header.php';
                 <p class="alert alert-info"><a href="new-category.php">Create a category</a> before saving a product.</p>
             <?php endif; ?>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="original_discount_percent" value="<?= headerEscape($defaultProductDiscount) ?>">
 
             <div class="row g-4">
 
@@ -147,7 +150,7 @@ require __DIR__ . '/header.php';
                                 <label for="newProductDiscount" class="form-label">Discount (%)</label>
                                 <div class="input-group">
                                     <input type="number" name="discount_percent" id="newProductDiscount" class="form-control"
-                                           min="0" max="100" step="0.01" value="<?= NIVIS_DEFAULT_PRODUCT_DISCOUNT ?>" required>
+                                           min="0" max="100" step="0.01" value="<?= headerEscape($defaultProductDiscount) ?>" required>
                                     <span class="input-group-text">%</span>
                                 </div>
                             </div>

@@ -165,7 +165,7 @@ require __DIR__ . '/header.php';
                             <?php foreach ($dashboardProducts as $product): ?>
                                 <?php $price = productSellingPrice(storePaise($product['price']), storePaise($product['discount_percent'])); ?>
                                 <tr>
-                                    <th scope="row"><a href="view-record.php?type=product&amp;id=<?= (int) $product['id'] ?>"><?= headerEscape($product['product_name']) ?></a></th>
+                                    <th scope="row"><a href="view-record.php?type=product&amp;id=<?= (int) $product['id'] ?>&amp;from=dashboard"><?= headerEscape($product['product_name']) ?></a></th>
                                     <td><?= headerEscape($product['sku']) ?></td>
                                     <td><?= headerEscape(storeMoney($price)) ?></td>
                                     <td><?= $product['status'] ? 'Active' : 'Disabled' ?></td>

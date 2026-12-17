@@ -56,19 +56,21 @@ try {
     $size = catalogPostText($input, 'size', 'size', 50);
 
     $pdo->beginTransaction();
+    $catalogDiscount = storeCatalogDiscount($pdo, true) ?? NIVIS_DEFAULT_PRODUCT_DISCOUNT;
     $existingProduct = $editId === null ? null : adminRecordFind($pdo, 'product', $editId, true);
     if ($editId !== null && $existingProduct === null) {
         $pdo->rollBack();
         adminRecordNotFound('products.php');
     }
-    $discountPercent = catalogPostDecimal(
-        $input['discount_percent'] ?? $existingProduct['discount_percent'] ?? NIVIS_DEFAULT_PRODUCT_DISCOUNT,
-        'discount percentage',
-        3
-    );
-    if (storePaise($discountPercent) > 10000) {
+    $effectiveDiscount = $existingProduct['discount_percent'] ?? $catalogDiscount;
+    $submittedDiscount = catalogPostDecimal($input['discount_percent'] ?? $effectiveDiscount, 'discount percentage', 3);
+    if (storePaise($submittedDiscount) > 10000) {
         throw new InvalidArgumentException('Enter a discount percentage between 0 and 100.');
     }
+    $originalDiscount = catalogPostDecimal($input['original_discount_percent'] ?? $effectiveDiscount, 'discount percentage', 3);
+    $discountChanged = isset($input['discount_percent']) && storePaise($submittedDiscount) !== storePaise($originalDiscount);
+    $discountPercent = $discountChanged ? $submittedDiscount : $effectiveDiscount;
+    $discountIsOverride = $discountChanged ? 1 : (int) ($existingProduct['discount_is_override'] ?? 0);
 
     $references = [
         ['SELECT id FROM categories WHERE id = ? AND deleted_at IS NULL FOR UPDATE', $categoryId, 'category'],
@@ -87,21 +89,21 @@ try {
     }
 
     $productValues = [
-        $name, $sku, $price, $discountPercent, $categoryId, $taxClassId, $description, $urlKey, $metaTitle,
+        $name, $sku, $price, $discountPercent, $discountIsOverride, $categoryId, $taxClassId, $description, $urlKey, $metaTitle,
         $metaDescription, $status, $visibility, $manageStock, $stockStatus, $quantity,
         $noShipping, $weight, $attributeGroupId, $color === '' ? null : $color, $size === '' ? null : $size,
     ];
     if ($editId === null) {
         $stmt = $pdo->prepare('INSERT INTO products (
-            product_name, sku, price, discount_percent, category_id, tax_class_id, description, url_key, meta_title,
+            product_name, sku, price, discount_percent, discount_is_override, category_id, tax_class_id, description, url_key, meta_title,
             meta_description, status, visibility, manage_stock, stock_status, quantity, no_shipping,
             weight, attribute_group_id, color, size
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute($productValues);
         $productId = $pdo->lastInsertId();
     } else {
         $stmt = $pdo->prepare('UPDATE products SET
-            product_name = ?, sku = ?, price = ?, discount_percent = ?, category_id = ?, tax_class_id = ?, description = ?,
+            product_name = ?, sku = ?, price = ?, discount_percent = ?, discount_is_override = ?, category_id = ?, tax_class_id = ?, description = ?,
             url_key = ?, meta_title = ?, meta_description = ?, status = ?, visibility = ?, manage_stock = ?,
             stock_status = ?, quantity = ?, no_shipping = ?, weight = ?, attribute_group_id = ?, color = ?, size = ?
             WHERE id = ?');

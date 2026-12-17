@@ -34,6 +34,58 @@ Local XAMPP uses `127.0.0.1` and port `3306` by default. For a local database on
 
 The app's database user needs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` permissions. Use a database account with schema permissions for imports, and give PHP write access to the upload directory.
 
+## Storefront catalog API
+
+Use `http://localhost/nivisbackend/` as the local backend URL. In production, use the HTTPS URL where this backend is deployed. Keep the trailing slash for relative URLs.
+
+| GET path | Response |
+| --- | --- |
+| `api/categories.php` | `categories` array with active categories, parent IDs, and menu and product display settings |
+| `api/products.php?category=skin-care&q=serum&page=1&limit=24` | `products` array and `pagination` object with `page`, `limit`, and `has_more`. All query parameters are optional. `category` takes a category slug, `q` searches names and SKUs, and `limit` accepts 1 to 100. |
+| `api/product.php?slug=vitamin-c-serum` | `product` object with gallery, description HTML, and metadata. You can also look up a product with `?sku=YOUR-SKU`. |
+
+Products must be active and catalog-visible, with an active category. Category-filtered listings honor the category's **Show Products** setting. IDs and INR price values are strings. Resolve `image_path` and each path in `product.images` against the backend URL. A missing primary image is `null`.
+
+```js
+const backendUrl = 'http://localhost/nivisbackend/';
+const response = await fetch(new URL('api/products.php?page=1&limit=24', backendUrl));
+const data = await response.json();
+if (!response.ok) throw new Error(data.error);
+
+const products = data.products.map(product => ({
+    ...product,
+    imageUrl: product.image_path ? new URL(product.image_path, backendUrl).href : null,
+}));
+```
+
+These read-only endpoints accept cross-origin requests without an API key. Errors include an `error` message, with HTTP `400` for invalid query parameters, `404` for missing products, and `503` for a database connection failure.
+
+## Storefront customer accounts
+
+On an existing MariaDB database, import `migrations/2026-12-17-customer-accounts.sql`, then run `php setup.php --check`. A fresh import of `databash` includes the account schema.
+
+The storefront PHP server posts JSON to `api/customers.php` over HTTPS. Set the same random `NIVIS_STOREFRONT_KEY` in both PHP environments and set `NIVIS_CATALOG_API_BASE_URL` on the storefront to the backend's HTTPS URL. The storefront sends the key in the `X-Nivis-Storefront-Key` request header. Local XAMPP can connect over loopback without a key.
+
+| Action | Fields |
+| --- | --- |
+| `register` | `full_name`, `email`, `phone`, `address_line`, `state`, `postcode`, `password`, optional `city` |
+| `login` | `identifier` and `password` |
+| `profile` | `customer_id` from the authenticated storefront session |
+
+The storefront creates its own customer session. Use the email as the username, store the phone as a contact number, and require a separate password of at least 15 characters. Customer records are available under **Sales → Customer Signups** in the admin sidebar.
+
+## Product discounts
+
+For an existing database, import `migrations/2026-12-17-product-discount-rules.sql` and run `php setup.php --check`. A fresh database gets the discount settings from `databash`. The migration preserves product prices and uses a uniform existing catalog discount as the default when one can be determined.
+
+The **Discounts** page shows the all-products rate and the effective discount for each product. Product-specific rates take priority. Choose **Use all-products rate** to return a product to the catalog rate.
+
+## Storefront checkout orders
+
+For an existing database, import `migrations/2026-12-17-order-items.sql` and run `php setup.php --check`. New databases get `order_items` from `databash`.
+
+Enable Cash on Delivery or Razorpay under **Settings → Payment**. Cash on delivery creates a confirmed order with a pending payment. Razorpay orders use the gateway's verified payment status. Open **Sales → Orders** and select the order number to see the saved customer information, addresses, line items, and totals.
+
 ## Admin account recovery
 
 Signed-in admins can change their own password through **Admin account menu → Change password**. Enter the current password and confirm the new one.

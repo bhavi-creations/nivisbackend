@@ -15,12 +15,14 @@ function nivisCheckDatabase(PDO $pdo, string $environment): int
         'coupon_product_conditions' => 'id coupon_id condition_key condition_operator condition_value minimum_quantity',
         'coupons' => 'id coupon_code description status discount_type discount_amount start_date end_date free_shipping minimum_purchase_amount minimum_purchase_quantity customer_purchase used_times buy_quantity get_quantity reward_product_id',
         'customer_groups' => 'id group_name',
-        'customers' => 'id full_name email phone gender date_of_birth customer_group status email_verified_at last_login_at created_at',
+        'customer_login_attempts' => 'identifier_hash failures first_failed_at locked_until',
+        'customers' => 'id full_name email phone address_line city state postcode password_hash gender date_of_birth customer_group status email_verified_at last_login_at created_at',
         'orders' => 'id order_number customer_name customer_email customer_phone billing_address shipping_address subtotal product_discount coupon_code coupon_discount shipping_amount shipping_discount tax_amount grand_total currency payment_method payment_status shipment_status order_status awb_number courier_name tracking_url customer_note admin_note created_at',
+        'order_items' => 'id order_id product_id product_name sku quantity original_price unit_price line_total',
         'product_images' => 'id product_id image_path sort_order is_primary',
         'product_tax_classes' => 'id class_name',
-        'products' => 'id product_name sku price discount_percent category_id tax_class_id description url_key meta_title meta_description status visibility manage_stock stock_status quantity no_shipping weight attribute_group_id color size product_type deleted_at',
-        'store_settings' => 'id store_name store_description store_phone store_email country address city province postal_code razorpay_enabled cod_enabled shiprocket_enabled shipping_charge free_shipping_enabled free_shipping_minimum show_regular_shipping_charge tax_enabled tax_rate',
+        'products' => 'id product_name sku price discount_percent discount_is_override category_id tax_class_id description url_key meta_title meta_description status visibility manage_stock stock_status quantity no_shipping weight attribute_group_id color size product_type deleted_at',
+        'store_settings' => 'id store_name store_description store_phone store_email country address city province postal_code catalog_discount_percent razorpay_enabled cod_enabled shiprocket_enabled shipping_charge free_shipping_enabled free_shipping_minimum show_regular_shipping_charge tax_enabled tax_rate',
         'widgets' => 'id name type status settings sort_order created_at',
     ];
 

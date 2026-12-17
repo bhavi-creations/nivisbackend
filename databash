@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS products (
     sku VARCHAR(120) NOT NULL UNIQUE,
     price DECIMAL(12,2) NOT NULL,
     discount_percent DECIMAL(5,2) NOT NULL DEFAULT 10.00,
+    discount_is_override TINYINT(1) NOT NULL DEFAULT 0,
     category_id BIGINT UNSIGNED NOT NULL,
     tax_class_id INT UNSIGNED NOT NULL,
     description MEDIUMTEXT,
@@ -513,6 +514,22 @@ DEFAULT CHARSET=utf8mb4
 
 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS order_items (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id BIGINT UNSIGNED NOT NULL,
+    product_id BIGINT UNSIGNED DEFAULT NULL,
+    product_name VARCHAR(255) NOT NULL,
+    sku VARCHAR(120) NOT NULL,
+    quantity INT UNSIGNED NOT NULL,
+    original_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    unit_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    line_total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_order_items_order (order_id),
+    INDEX idx_order_items_product (product_id),
+    CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS customers (
 
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -522,6 +539,11 @@ CREATE TABLE IF NOT EXISTS customers (
     email VARCHAR(255) NOT NULL UNIQUE,
 
     phone VARCHAR(30) DEFAULT NULL,
+
+    address_line VARCHAR(255) DEFAULT NULL,
+    city VARCHAR(150) DEFAULT NULL,
+    state VARCHAR(150) DEFAULT NULL,
+    postcode VARCHAR(10) DEFAULT NULL,
 
     password_hash VARCHAR(255) DEFAULT NULL,
 
@@ -545,6 +567,7 @@ CREATE TABLE IF NOT EXISTS customers (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
+    UNIQUE KEY uq_customer_phone (phone),
     INDEX idx_customer_name (full_name),
 
     INDEX idx_customer_status (status),
@@ -560,6 +583,13 @@ COLLATE=utf8mb4_unicode_ci;
 
 
 
+
+CREATE TABLE IF NOT EXISTS customer_login_attempts (
+    identifier_hash CHAR(64) PRIMARY KEY,
+    failures INT UNSIGNED NOT NULL DEFAULT 0,
+    first_failed_at DATETIME NOT NULL,
+    locked_until DATETIME DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS cms_pages (
 
@@ -657,6 +687,8 @@ CREATE TABLE IF NOT EXISTS store_settings (
     province VARCHAR(150),
 
     postal_code VARCHAR(20),
+
+    catalog_discount_percent DECIMAL(5,2) DEFAULT NULL,
 
     razorpay_enabled TINYINT(1) DEFAULT 0,
 

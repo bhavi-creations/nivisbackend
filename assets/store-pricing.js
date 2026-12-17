@@ -44,7 +44,7 @@
                 const selected = productSelect.selectedOptions[0];
                 originalInput.value = selected.dataset.price || '';
                 discountInput.value = selected.dataset.discount || '';
-                preview.hidden = !selected.value;
+                preview.hidden = originalInput.value === '';
                 update();
             });
         } else {

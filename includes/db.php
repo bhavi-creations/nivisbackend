@@ -10,9 +10,14 @@ function nivisDatabaseUnavailable(string $code, string $message): never
         fwrite(STDERR, $notice . PHP_EOL);
     } else {
         http_response_code(503);
-        header('Content-Type: text/plain; charset=utf-8');
         header('Cache-Control: no-store');
-        echo $notice;
+        if (defined('NIVIS_DATABASE_ERROR_JSON') && NIVIS_DATABASE_ERROR_JSON) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => 'Catalog database unavailable.', 'code' => $code]);
+        } else {
+            header('Content-Type: text/plain; charset=utf-8');
+            echo $notice;
+        }
     }
     exit(1);
 }

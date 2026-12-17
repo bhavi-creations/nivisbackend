@@ -10,7 +10,8 @@ function adminRecordTypes(): array
         'coupon' => ['table' => 'coupons', 'name' => 'Coupon', 'page' => 'coupons.php', 'section' => 'Sales'],
         'customer' => [
             'table' => 'customers', 'name' => 'Customer', 'page' => 'customers.php', 'section' => 'Sales',
-            'columns' => 'id, full_name, email, phone, gender, date_of_birth, customer_group, status, email_verified_at, last_login_at, created_at',
+            'columns' => 'id, full_name, email, phone, address_line, city, state, postcode, gender, date_of_birth,
+                customer_group, status, email_verified_at, last_login_at, created_at',
         ],
         'order' => ['table' => 'orders', 'name' => 'Order', 'page' => 'orders.php', 'section' => 'Sales'],
         'page' => ['table' => 'cms_pages', 'name' => 'CMS Page', 'page' => 'pages.php', 'section' => 'Content'],
@@ -37,6 +38,15 @@ function adminRecordFind(PDO $pdo, string $type, int $id, bool $lock = false): ?
 function adminRecordEditUrl(string $type, int $id): string
 {
     return $type === 'page' ? "new-page.php?id=$id" : "edit-record.php?type=$type&id=$id";
+}
+
+function adminOrderPaymentLabel(string $method): string
+{
+    return match ($method) {
+        'cod' => 'Cash on delivery',
+        'razorpay' => 'Razorpay',
+        default => ucfirst(str_replace('_', ' ', $method)),
+    };
 }
 
 function adminRecordNotFound(string $backPage = 'dashboard.php'): never
