@@ -15,6 +15,10 @@ require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/admin-rich-text.php';
 require_once __DIR__ . '/includes/store-pricing.php';
 
+final class ProductImageUploadException extends RuntimeException
+{
+}
+
 $uploadedPaths = [];
 $input = $_POST;
 $checkbox = ['0', '1'];
@@ -54,6 +58,52 @@ try {
     $stockStatus = catalogPostChoice($input, 'stock_status', 'stock status', ['in_stock', 'out_of_stock']);
     $color = catalogPostText($input, 'color', 'color', 50);
     $size = catalogPostText($input, 'size', 'size', 50);
+
+    $files = $_FILES['product_images'] ?? [];
+    $imageErrors = $files['error'] ?? [];
+    if (!is_array($imageErrors) || count($imageErrors) > 10) {
+        throw new InvalidArgumentException('Select up to 10 product images.');
+    }
+    $pendingImages = array_filter($imageErrors, static fn ($error): bool => $error !== UPLOAD_ERR_NO_FILE);
+    $replaceImages = $editId !== null && ($input['replace_images'] ?? null) === '1';
+    if ($replaceImages && $pendingImages === []) {
+        throw new InvalidArgumentException('Select replacement images for the gallery.');
+    }
+
+    $directory = __DIR__ . '/uploads/products';
+    $images = [];
+    if ($pendingImages !== []) {
+        if (!class_exists(finfo::class)) {
+            throw new ProductImageUploadException('Enable the PHP fileinfo extension to validate product images. [NIVIS-PRODUCT-UPLOAD-FILEINFO]');
+        }
+        $mimeType = new finfo(FILEINFO_MIME_TYPE);
+        $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        foreach ($pendingImages as $index => $error) {
+            if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+                throw new InvalidArgumentException('An image exceeds the hosting upload limit. Use a smaller file or increase PHP upload_max_filesize and post_max_size.');
+            }
+            if (in_array($error, [UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE], true)) {
+                throw new ProductImageUploadException('PHP could not store the temporary image. Check the hosting upload temporary directory. [NIVIS-PRODUCT-UPLOAD-TEMP]');
+            }
+            if ($error === UPLOAD_ERR_EXTENSION) {
+                throw new ProductImageUploadException('A hosting PHP extension stopped the image upload. Check the PHP error log. [NIVIS-PRODUCT-UPLOAD-EXTENSION]');
+            }
+            $tempPath = $files['tmp_name'][$index] ?? null;
+            if ($error !== UPLOAD_ERR_OK || !is_string($tempPath) || !is_uploaded_file($tempPath)
+                || ($files['size'][$index] ?? 0) > 10 * 1024 * 1024) {
+                throw new InvalidArgumentException('Each product image must upload successfully and be 10 MB or smaller.');
+            }
+            $extension = $extensions[$mimeType->file($tempPath)] ?? null;
+            $dimensions = $extension === null ? false : @getimagesize($tempPath);
+            if ($dimensions === false || max($dimensions[0], $dimensions[1]) > 6000) {
+                throw new InvalidArgumentException('Use JPG, PNG or WebP images up to 6,000 pixels on each side.');
+            }
+            $images[] = [$tempPath, $extension];
+        }
+        if ((!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) || !is_writable($directory)) {
+            throw new ProductImageUploadException('Give the hosting PHP user write access to uploads/products. [NIVIS-PRODUCT-UPLOAD-STORAGE]');
+        }
+    }
 
     $pdo->beginTransaction();
     $catalogDiscount = storeCatalogDiscount($pdo, true) ?? NIVIS_DEFAULT_PRODUCT_DISCOUNT;
@@ -111,55 +161,28 @@ try {
         $productId = $editId;
     }
 
-    $files = $_FILES['product_images'] ?? [];
-    $imageErrors = $files['error'] ?? [];
-    if (!is_array($imageErrors) || count($imageErrors) > 10) {
-        throw new InvalidArgumentException('Select up to 10 product images.');
-    }
-    if ($editId !== null && ($input['replace_images'] ?? null) === '1') {
-        if (array_diff($imageErrors, [UPLOAD_ERR_NO_FILE]) === []) {
-            throw new InvalidArgumentException('Select replacement images for the gallery.');
+    if ($images !== []) {
+        if ($replaceImages) {
+            $pdo->prepare('DELETE FROM product_images WHERE product_id = ?')->execute([$productId]);
         }
-        $pdo->prepare('DELETE FROM product_images WHERE product_id = ?')->execute([$productId]);
-    }
-
-    $directory = __DIR__ . '/uploads/products';
-    $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    $mimeType = new finfo(FILEINFO_MIME_TYPE);
-    $saveImage = $pdo->prepare(
-        'INSERT INTO product_images (product_id, image_path, sort_order, is_primary) VALUES (?, ?, ?, ?)'
-    );
-    $imageOrder = $pdo->prepare('SELECT MAX(sort_order), COALESCE(MAX(is_primary), 0) FROM product_images WHERE product_id = ?');
-    $imageOrder->execute([$productId]);
-    [$lastPosition, $hasPrimary] = $imageOrder->fetch(PDO::FETCH_NUM);
-    $position = $lastPosition === null ? 0 : (int) $lastPosition + 1;
-    foreach ($imageErrors as $index => $error) {
-        if ($error === UPLOAD_ERR_NO_FILE) {
-            continue;
+        $saveImage = $pdo->prepare(
+            'INSERT INTO product_images (product_id, image_path, sort_order, is_primary) VALUES (?, ?, ?, ?)'
+        );
+        $imageOrder = $pdo->prepare('SELECT MAX(sort_order), COALESCE(MAX(is_primary), 0) FROM product_images WHERE product_id = ?');
+        $imageOrder->execute([$productId]);
+        [$lastPosition, $hasPrimary] = $imageOrder->fetch(PDO::FETCH_NUM);
+        $position = $lastPosition === null ? 0 : (int) $lastPosition + 1;
+        foreach ($images as [$tempPath, $extension]) {
+            $filename = bin2hex(random_bytes(16)) . '.' . $extension;
+            $destination = $directory . '/' . $filename;
+            if (!@move_uploaded_file($tempPath, $destination)) {
+                throw new ProductImageUploadException('PHP could not save the image. Check write access to uploads/products and the hosting disk quota. [NIVIS-PRODUCT-UPLOAD-STORAGE]');
+            }
+            $uploadedPaths[] = $destination;
+            $saveImage->execute([$productId, 'uploads/products/' . $filename, $position, (int) !$hasPrimary]);
+            $position++;
+            $hasPrimary = true;
         }
-        $tempPath = $files['tmp_name'][$index] ?? null;
-        if ($error !== UPLOAD_ERR_OK || !is_string($tempPath) || !is_uploaded_file($tempPath)
-            || ($files['size'][$index] ?? 0) > 10 * 1024 * 1024) {
-            throw new InvalidArgumentException('Each product image must upload successfully and be 10 MB or smaller.');
-        }
-        $extension = $extensions[$mimeType->file($tempPath)] ?? null;
-        $dimensions = $extension === null ? false : @getimagesize($tempPath);
-        if ($dimensions === false || max($dimensions[0], $dimensions[1]) > 6000) {
-            throw new InvalidArgumentException('Use JPG, PNG or WebP images up to 6,000 pixels on each side.');
-        }
-        if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
-            throw new RuntimeException('Could not create the product image directory.');
-        }
-
-        $filename = bin2hex(random_bytes(16)) . '.' . $extension;
-        $destination = $directory . '/' . $filename;
-        if (!move_uploaded_file($tempPath, $destination)) {
-            throw new RuntimeException('Could not write the product image.');
-        }
-        $uploadedPaths[] = $destination;
-        $saveImage->execute([$productId, 'uploads/products/' . $filename, $position, (int) !$hasPrimary]);
-        $position++;
-        $hasPrimary = true;
     }
 
     $pdo->commit();
@@ -169,16 +192,24 @@ try {
         $pdo->rollBack();
     }
     foreach ($uploadedPaths as $path) {
-        unlink($path);
+        if (is_file($path) && !@unlink($path)) {
+            error_log('NIVIS product save could not remove uploaded file: ' . basename($path));
+        }
     }
 
+    $dbError = $e instanceof PDOException ? (int) ($e->errorInfo[1] ?? 0) : 0;
     if ($e instanceof InvalidArgumentException) {
         $message = $e->getMessage();
-    } elseif ($e instanceof PDOException && (int) ($e->errorInfo[1] ?? 0) === 1062) {
+    } elseif ($dbError === 1062) {
         $message = 'The SKU or URL key is already in use.';
     } else {
         error_log('NIVIS product save failed: ' . $e->getMessage());
-        $message = 'Could not save the product. Try again.';
+        $message = match (true) {
+            $e instanceof ProductImageUploadException => $e->getMessage(),
+            in_array($dbError, [1054, 1146, 1364], true) => 'Product database schema needs an update. Run php setup.php --check and apply the required migrations. [NIVIS-PRODUCT-SCHEMA]',
+            in_array($dbError, [1044, 1142, 1143], true) => 'Check the hosting database user permissions for products and product_images. [NIVIS-PRODUCT-DB-ACCESS]',
+            default => 'Could not save the product. Check the PHP error log and try again.',
+        };
     }
     catalogReturn($formPage, 'error', $message);
 }

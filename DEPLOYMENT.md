@@ -34,6 +34,18 @@ Local XAMPP uses `127.0.0.1` and port `3306` by default. For a local database on
 
 The app's database user needs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` permissions. Use a database account with schema permissions for imports, and give PHP write access to the upload directory.
 
+## Product image upload errors
+
+| Error | Hosting check |
+| --- | --- |
+| `NIVIS-PRODUCT-UPLOAD-STORAGE` | Give the web PHP user write access to `uploads/products` and check the account's disk quota. Keep images already in `uploads`. |
+| `NIVIS-PRODUCT-UPLOAD-TEMP` | Check that PHP's temporary upload directory exists and is writable by web PHP. |
+| `NIVIS-PRODUCT-UPLOAD-FILEINFO` | Enable the `fileinfo` extension for the subdomain's PHP version. |
+| `NIVIS-PRODUCT-SCHEMA` | Run `php setup.php --check` from the live document root and apply the required migrations to the existing database. If `discount_is_override` or `catalog_discount_percent` is missing, apply `migrations/2026-12-17-product-discount-rules.sql`. |
+| `NIVIS-PRODUCT-DB-ACCESS` | Check the app's database grants for `products` and `product_images`. |
+
+The product form accepts JPG, PNG, and WebP images up to 10 MB each. If PHP rejects the file size, check `upload_max_filesize` for each image and `post_max_size` for the entire form.
+
 ## Storefront catalog API
 
 Use `http://localhost/nivisbackend/` as the local backend URL. In production, use the HTTPS URL where this backend is deployed. Keep the trailing slash for relative URLs.
